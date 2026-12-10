@@ -1,0 +1,116 @@
+REGRAS DO JOGO - VENDADO
+
+================================================================================
+1. OBJETIVO DO JOGO
+================================================================================
+
+Terminar a partida com a menor soma de pontos possível nas cartas da sua mão, ou ser o primeiro jogador a esvaziar completamente a sua mão.
+
+================================================================================
+2. DEFINIÇÕES DE ESPAÇO DE JOGO (MÃO E MESA)
+================================================================================
+
+Para o perfeito entendimento das regras, o espaço do jogo divide-se em duas áreas distintas:
+
+- MÃO: É o conjunto de cartas individuais pertencentes a cada jogador. Diferente de jogos tradicionais onde as cartas são seguradas em leque, no Vendado a "mão" fica disposta virada para baixo (em grade ou fileira) sobre a superfície à frente do respectivo jogador. As cartas da mão são estáticas, não sendo permitido que jogado as reordene, e permanecem ocultas até que uma habilidade permita reposicioná-las ou observá-las.
+
+- MESA: É a área central compartilhada por todos os jogadores. A mesa é composta por duas pilhas:
+  1. Monte de Compras: pilha de cartas viradas para baixo de onde os jogadores puxam novas cartas.
+  2. Pilha de Descarte: pilha de cartas viradas para cima onde são jogadas as cartas provenientes de Descartes, Interceptações e Roubos. A carta do topo da Pilha de Descarte define o valor ativo para Interceptações e Roubos.
+
+================================================================================
+3. COMPONENTES E VALORES DAS CARTAS
+================================================================================
+
+A quantidade de baralhos utilizados escala de acordo com o número de jogadores na partida. Todas as cartas possuem um valor numérico para a contagem final:
+
+- K Preto (Espadas / Paus): 0 pontos
+- Ás: 1 ponto
+- 2 a 10: Valor facial da própria carta (ex.: 7 vale 7 pontos)
+- J (Valete): 13 pontos
+- Q (Dama): 13 pontos
+- K Vermelho (Copas / Ouros): 13 pontos
+
+================================================================================
+4. PREPARAÇÃO DA PARTIDA
+================================================================================
+
+1. Tamanho da mão: Define-se a quantidade inicial de cartas na mão de cada jogador. O padrão recomendado e mínimo é de 4 cartas para cada jogador, podendo ser aumentado conforme acordo entre os participantes.
+
+2. Distribuição: As cartas são distribuídas viradas para baixo para formar a mão de cada jogador, sem que ninguém veja o que recebeu. As cartas restantes formam o Monte de Compras na mesa.
+
+3. Posição estática: A posição física das cartas na mão de cada jogador é fixa durante toda a partida. É estritamente proibido reordenar ou trocar suas próprias cartas de lugar, exceto por meio da habilidade da carta Q.
+
+4. Espiada inicial: Antes do início do primeiro turno, cada jogador escolhe e olha em segredo 1 única carta de sua própria mão, devolvendo-a virada para baixo na mesma posição.
+
+   - Regra de continuidade entre partidas: Caso o mesmo grupo jogue uma nova partida em sequência, o vencedor da partida anterior tem o direito de olhar a mesma carta que o perdedor escolheu observar nesta etapa inicial. Se a partida anterior tiver terminado em empate absoluto com múltiplos vencedores, todos os vencedores observam a carta escolhida pelo perdedor.
+
+================================================================================
+5. FLUXO DO JOGO
+================================================================================
+
+5.1. Turno Básico e Descarte
+
+Em seu turno, o jogador ativo realiza os seguintes passos:
+1. Compra: Compra 1 carta do topo do Monte de Compras na mesa e a olha em segredo.
+2. Descarte: Escolhe uma das duas formas de realizar o seu Descarte:
+   - Descarte direto: Joga a carta recém-comprada virada para cima na Pilha de Descarte da mesa; OU
+   - Descarte por troca: Substitui uma das cartas de sua mão pela carta comprada (colocando a nova carta virada para baixo na mesma posição) e joga a carta substituída virada para cima na Pilha de Descarte da mesa.
+
+5.2. Interceptação (Descarte Fora do Turno)
+
+Sempre que uma carta é jogada na Pilha de Descarte da mesa (seja por Descarte, Interceptação ou Roubo), qualquer jogador que saiba possuir uma ou mais cartas de mesmo valor (desconsiderando cor e naipe) em sua própria mão pode realizar uma Interceptação, jogando-as imediatamente na mesa fora do seu turno para diminuir a quantidade de cartas em sua mão:
+
+- Múltiplas cartas próprias: Se um jogador souber que possui duas ou mais cartas iguais ao topo da Pilha de Descarte em sua mão, pode realizar a Interceptação com todas elas de uma só vez.
+
+- Penalidade por erro: Caso o jogador revele uma carta cujo valor seja diferente da carta no topo da Pilha de Descarte, a Interceptação falha: a carta errada retorna virada para baixo à mesma posição em que estava em sua mão, e o jogador compra 1 carta de penalidade do Monte de Compras (adicionando-a à sua mão sem olhar).
+
+5.3. Roubo (Interceptação com Carta de Outro Jogador)
+
+Sempre que uma carta é jogada na Pilha de Descarte da mesa, se um jogador souber que outro jogador possui uma carta de mesmo valor que o topo da Pilha de Descarte, ele pode realizar um Roubo, apontando e jogando essa carta do oponente diretamente na Pilha de Descarte:
+
+- Em caso de acerto: A carta do oponente é descartada na mesa. Em seguida, o jogador que realizou o Roubo escolhe 1 carta de sua própria mão (sem olhar) e a entrega ao oponente para ocupar o espaço vazio. Dessa forma, quem realizou o Roubo reduz a própria mão em 1 carta, enquanto o oponente mantém a mesma quantidade de cartas que possuía antes do Roubo.
+
+- Em caso de erro: A carta apontada permanece virada para baixo na mão do oponente (na mesma posição), e o jogador que errou o Roubo compra 1 carta de penalidade do Monte de Compras (adicionando-a à sua mão sem olhar).
+
+================================================================================
+6. HABILIDADES ESPECIAIS (J E Q)
+================================================================================
+
+Sempre que um J ou Q é jogado na Pilha de Descarte da mesa (seja por Descarte, Interceptação ou Roubo), sua habilidade especial é ativada:
+
+- J (Espiar): Permite olhar em segredo 1 carta qualquer em jogo (da sua própria mão ou da mão de qualquer outro jogador), devolvendo-a virada para baixo na mesma posição.
+
+- Q (Trocar): Permite trocar de posição 2 cartas quaisquer em jogo (entre duas cartas próprias, entre uma carta sua e uma de outro jogador, entre 2 cartas de um mesmo oponente ou entre uma carta de cada entre dois outros jogadores), sem revelá-las.
+
+Acumulação e Ordem de Resolução:
+
+- Não é possível misturar cartas de valores diferentes na mesma sequência de Interceptação ou Roubo (por exemplo, jogar um Q logo após um J fora do fluxo base do turno).
+
+- Entretanto, se múltiplos J (ou múltiplos Q) forem jogados em sequência, seja por um mesmo jogador descartando várias cópias ou por outros jogadores realizando Interceptações ou Roubos do mesmo valor, as habilidades são acumuladas e resolvidas na exata ordem e quantidade em que as cartas foram jogadas na mesa.
+
+  * Exemplo: O Jogador A descarta dois J de uma vez; em seguida, o Jogador B realiza uma Interceptação e o Jogador C realiza um Roubo. Primeiro, o Jogador A resolve 2 espiadas; depois, o Jogador B resolve 1 espiada; por fim, o Jogador C resolve 1 espiada. O mesmo princípio se aplica aos Qs.
+
+================================================================================
+7. FIM DE JOGO, CONDIÇÕES DE VITÓRIA E DESEMPATE
+================================================================================
+
+A partida pode ser encerrada de duas formas:
+
+7.1. Condição 1: Pedido de Encerramento
+
+Ao final do seu turno, um jogador pode solicitar o fim da partida:
+1. Todos os demais jogadores realizam 1 último turno normalmente.
+2. O jogo encerra imediatamente antes de iniciar o novo turno do jogador que solicitou o fim. Todos revelam suas mãos e somam os pontos de suas cartas.
+3. Regra de risco: O jogador que solicitou o fim da partida só vence se tiver a menor pontuação isolada da mesa. Caso ele empate na menor pontuação ou possua mais pontos que qualquer outro jogador, ele perde automaticamente.
+4. Vencedor e critérios de desempate: Caso o jogador que pediu o fim perca (por empatar ou ter pontuação maior), vence o jogador com a menor soma de pontos entre os demais. Em caso de empate na menor pontuação, aplicam-se os seguintes critérios, nesta exata ordem:
+
+   a) Menor quantidade de cartas: Vence quem tiver o menor número de cartas na mão.
+   b) Comparação ordenada das menores cartas: Persistindo o empate (mesma soma de pontos e mesma quantidade de cartas), compara-se a carta de menor valor de cada jogador empatado; vence quem tiver a carta mais baixa (ex.: uma mão com 1 e 4 vence uma mão com 2 e 3, pois 1 é menor que 2). Caso as menores cartas sejam iguais, compara-se a segunda carta de menor valor de cada um, e assim sucessivamente até que haja diferença.
+   c) Empate absoluto: Se todas as cartas das mãos empatadas tiverem exatamente os mesmos valores, declara-se vitória compartilhada (mais de um ganhador), e o perdedor da partida deverá mostrar sua carta inicial a todos os ganhadores na próxima rodada.
+
+7.2. Condição 2: Mão Vazia
+
+- Se a qualquer momento um jogador conseguir esvaziar completamente a sua mão (seja por Descarte, Interceptação ou Roubo), ele é declarado automaticamente o vencedor da partida.
+
+- Os demais jogadores continuam jogando normalmente até que restem cartas ou ocorra um pedido de encerramento, apenas para definir quem será o perdedor da partida (para fins de pontuação geral ou aplicação da regra de continuidade na próxima rodada).
