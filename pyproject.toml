@@ -1,0 +1,11 @@
+# Configuração do projeto (padrão moderno do Python).
+[project]
+name = "vendado"
+version = "0.1.0"
+description = "Vendado - jogo de cartas de memória, blefe e reflexo"
+requires-python = ">=3.10"
+
+# Faz o pytest encontrar o pacote `vendado` e o arquivo tests/conftest.py.
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]

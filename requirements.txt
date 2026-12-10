@@ -1,0 +1,5 @@
+# Interface gráfica (próxima etapa)
+pygame>=2.5
+
+# Testes automatizados
+pytest>=8.0
