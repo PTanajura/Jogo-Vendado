@@ -1,0 +1,76 @@
+"""
+Testes da parte visual: layout sem sobreposições e desenho sem erros.
+Usamos o driver de vídeo "dummy" do SDL, que desenha na memória sem abrir janela
+(funciona até em servidores de integração contínua, como o GitHub Actions).
+"""
+
+import os
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+
+import pygame  # noqa: E402
+import pytest  # noqa: E402
+
+from vendado.engine import Phase  # noqa: E402
+from vendado.ui import theme  # noqa: E402
+from vendado.ui.layout import TableLayout  # noqa: E402
+
+SCREEN = pygame.Rect(0, 0, theme.WIDTH, theme.HEIGHT)
+
+
+@pytest.mark.parametrize("num_players", range(2, 7))
+def test_maos_nao_se_sobrepoem_e_cabem_na_tela(num_players):
+    layout = TableLayout(theme.WIDTH, theme.HEIGHT, num_players)
+    bounds = [layout.hand_bounds(pid, 4) for pid in range(num_players)]
+    for b in bounds:
+        assert SCREEN.contains(b)
+    for i in range(num_players):
+        for j in range(i + 1, num_players):
+            assert not bounds[i].colliderect(bounds[j]), f"mãos {i} e {j} se sobrepõem"
+
+
+def test_mao_grande_quebra_em_duas_linhas():
+    layout = TableLayout(theme.WIDTH, theme.HEIGHT, 4)
+    assert layout.grid_shape(4) == (4, 1)
+    assert layout.grid_shape(6) == (4, 2)
+    assert len(layout.slot_rects(0, 6)) == 6
+
+
+def test_monte_e_descarte_nao_cobrem_as_maos():
+    layout = TableLayout(theme.WIDTH, theme.HEIGHT, 6)
+    piles = layout.draw_pile_rect().union(layout.discard_rect())
+    for pid in range(6):
+        assert not piles.colliderect(layout.hand_bounds(pid, 4))
+
+
+@pytest.fixture
+def app():
+    from vendado.ui.app import App
+    a = App()
+    yield a
+    pygame.quit()
+
+
+def test_menu_e_mesa_desenham_sem_erro(app):
+    from vendado.ui.table_scene import TableScene
+    app.scene.draw(app.screen)                     # menu
+    scene = TableScene(app, 5, 4, seed=1)
+    app.scene = scene
+    for _ in range(120):                           # ~4 segundos de jogo
+        scene.update(1 / 30)
+        scene.draw(app.screen)
+    scene.ctrl.click_card(0, 0)
+    scene.update(1 / 30)
+    scene.draw(app.screen)
+    assert scene.ctrl.phase is not Phase.INITIAL_PEEK
+
+
+def test_clique_na_tela_vira_acao(app):
+    from vendado.ui.table_scene import TableScene
+    scene = TableScene(app, 2, 4, seed=1)
+    app.scene = scene
+    scene.update(1 / 30)
+    rect = scene.layout.slot_rects(0, 4)[2]
+    click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=rect.center)
+    scene.handle(click)
+    assert scene.ctrl.game.initial_peeks[0] == 2   # clicou na sua 3ª carta
