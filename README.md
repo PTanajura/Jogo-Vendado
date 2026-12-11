@@ -9,8 +9,8 @@ As regras completas estão em [`Regras do Jogo.txt`](Regras%20do%20Jogo.txt).
 | Etapa | Situação |
 |---|---|
 | Motor de regras (Python puro) | ✅ Pronto e testado |
-| Interface gráfica (Pygame) | ⏳ Próxima etapa |
-| Bot nível médio | ⏳ Planejado |
+| Interface gráfica (Pygame) | ✅ Primeira versão jogável (com bot provisório) |
+| Bot nível médio | ⏳ Próxima etapa |
 | Bots fácil e difícil | ⏳ Planejado |
 | Multiplayer online | ⏳ Depois da versão solo completa |
 | Hospedagem | ⏳ Por último |
@@ -21,9 +21,32 @@ Requisito: Python 3.10 ou superior.
 
 ```bash
 pip install -r requirements.txt
-python main.py        # demonstração em texto (por enquanto)
+python main.py        # abre o jogo
 python -m pytest      # roda os testes automatizados
 ```
+
+## Como jogar (controles)
+
+| Momento | O que fazer |
+|---|---|
+| Início | Clique em 1 carta sua para espiar (ela aparece por alguns segundos) |
+| Sua vez | Clique no **monte** para comprar |
+| Com a compra | Clique no **descarte** para descartar, ou numa **carta sua** para trocar |
+| Janela de reação (3 s) | Clique numa **carta sua** para interceptar ou numa **carta de oponente** para roubar |
+| Roubo certo | Clique na carta sua que será entregue |
+| J (Espiar) | Clique em qualquer carta |
+| Q (Trocar) | Clique em duas cartas quaisquer |
+| Fim do turno | Botões **Encerrar turno** ou **Pedir o fim!** |
+| A qualquer momento | **ESC** volta ao menu |
+
+## Branches
+
+| Branch | Uso |
+|---|---|
+| `main` | versões estáveis |
+| `develop` | integração das novidades |
+| `feature/*` | desenvolvimento de funcionalidades |
+| `tests/*` | testes automatizados de cada funcionalidade |
 
 ## Estrutura do projeto
 
@@ -38,8 +61,19 @@ vendado/
 │   ├── scoring.py     # pontuação, regra de risco e desempates
 │   ├── game.py        # máquina de estados com o fluxo completo do jogo
 │   └── errors.py      # RuleError para ações inválidas
-├── bots/              # jogadores do computador (em breve)
-└── ui/                # interface gráfica (em breve)
+├── bots/              # jogadores do computador
+│   ├── base.py        # contrato que todo bot segue
+│   ├── memory.py      # memória do bot (lê só eventos que ele pode ver)
+│   └── simple.py      # bot provisório (será trocado pelo nível médio)
+└── ui/                # interface gráfica (Pygame)
+    ├── app.py         # janela e game loop
+    ├── controller.py  # liga motor + tempo + bots + cliques (sem Pygame)
+    ├── layout.py      # posições na tela
+    ├── render.py      # desenho de cartas, textos e botões
+    ├── menu_scene.py  # tela de menu
+    ├── table_scene.py # tela da mesa
+    ├── messages.py    # textos do histórico e do resultado
+    └── theme.py       # cores e tamanhos
 tests/                 # testes automatizados (pytest)
 main.py                # ponto de entrada
 ```
