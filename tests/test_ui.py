@@ -43,6 +43,13 @@ def test_monte_e_descarte_nao_cobrem_as_maos():
         assert not piles.colliderect(layout.hand_bounds(pid, 4))
 
 
+def test_timer_nao_sobrepoe_mao_humana_com_8_cartas():
+    layout = TableLayout(theme.WIDTH, theme.HEIGHT, 4)
+    timer_text_bottom = layout.timer_rect().bottom + 24
+    human_top = layout.hand_bounds(0, 8).top
+    assert timer_text_bottom < human_top - 45       # sobra espaço para aviso e dica
+
+
 @pytest.fixture
 def app():
     from vendado.settings import UserSettings
