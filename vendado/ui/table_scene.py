@@ -2,7 +2,8 @@
 Tela da mesa: desenha a partida e transforma cliques em ações do controlador.
 
 Ordem de desenho (o que é desenhado depois fica POR CIMA):
-    mesa -> monte/descarte -> cronômetro -> mãos -> compra -> textos -> botões -> resultado
+    mesa -> monte/descarte -> cronômetro -> mãos -> compra -> textos -> botões ->
+    (painel dev, se ativo) -> resultado -> (overlay de pausa, se pausado)
 """
 
 from __future__ import annotations
@@ -25,20 +26,49 @@ class TableScene:
         self.num_bots = num_bots
         self.hand_size = hand_size
         self.first_player = first_player
-        self.ctrl = GameController(num_bots, hand_size, seed=seed,
-                                   previous_result=previous_result, first_player=first_player)
+        s = app.settings
+        self.ctrl = GameController(
+            num_bots, hand_size, seed=seed,
+            previous_result=previous_result, first_player=first_player,
+            reaction_seconds=s.reaction_seconds, bot_speed=s.bot_speed,
+        )
         self.layout = TableLayout(theme.WIDTH, theme.HEIGHT, num_bots + 1, HUMAN_ID)
+        self.paused = False
+        self.dev_reveal_all = False
+
+        self.pause_btn = Button("pause", "Pausa (ESC)", pygame.Rect(16, 12, 128, 34))
+        self.dev_reveal_btn = Button("dev_reveal", "Dev: Revelar", pygame.Rect(theme.WIDTH - 166, 12, 150, 34))
 
     # ======================================================================
     # Entrada (mouse e teclado)
     # ======================================================================
     def handle(self, event) -> None:
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-            self._go_to_menu()
-            return
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                self.paused = not self.paused
+                return
+            if not self.paused and event.key == pygame.K_SPACE and self.ctrl.phase is Phase.REACTION:
+                self.ctrl.press_button("pass_reaction")
+                return
+
         if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
             return
         pos = event.pos
+
+        if self.paused:
+            for b in self._pause_buttons():
+                if b.hit(pos):
+                    self._press_pause(b.id)
+                    return
+            return
+
+        if self.pause_btn.hit(pos):
+            self.paused = True
+            return
+
+        if self.app.settings.dev_mode and self.dev_reveal_btn.hit(pos):
+            self.dev_reveal_all = not self.dev_reveal_all
+            return
 
         for b in self._buttons():
             if b.hit(pos):
@@ -64,11 +94,24 @@ class TableScene:
         return None
 
     def _buttons(self) -> list[Button]:
+        """Botões de ação no canto inferior direito (posição padrão de jogos de cartas)."""
         if self.ctrl.phase is Phase.GAME_OVER:
             specs = [("new_game", "Nova partida"), ("menu", "Menu")]
         else:
             specs = self.ctrl.available_buttons()
-        return [Button(bid, label, pygame.Rect(30, theme.HEIGHT - 70 - i * 60, 210, 46))
+        x = theme.WIDTH - 235
+        return [Button(bid, label, pygame.Rect(x, theme.HEIGHT - 64 - i * 54, 215, 44))
+                for i, (bid, label) in enumerate(specs)]
+
+    def _pause_buttons(self) -> list[Button]:
+        cx, cy = theme.WIDTH // 2, theme.HEIGHT // 2
+        specs = [
+            ("resume", "Continuar partida"),
+            ("rules", "Ver Regras"),
+            ("menu", "Voltar ao Menu"),
+            ("quit", "Fechar jogo"),
+        ]
+        return [Button(bid, label, pygame.Rect(cx - 125, cy - 85 + i * 54, 250, 44))
                 for i, (bid, label) in enumerate(specs)]
 
     def _press(self, button_id: str) -> None:
@@ -83,32 +126,50 @@ class TableScene:
         else:
             self.ctrl.press_button(button_id)
 
+    def _press_pause(self, button_id: str) -> None:
+        if button_id == "resume":
+            self.paused = False
+        elif button_id == "rules":
+            from vendado.ui.rules_scene import RulesScene
+            self.app.scene = RulesScene(self.app, self)
+        elif button_id == "menu":
+            self._go_to_menu()
+        elif button_id == "quit":
+            self.app.running = False
+
     def _go_to_menu(self) -> None:
         from vendado.ui.menu_scene import MenuScene
         self.app.scene = MenuScene(self.app, self.num_bots, self.hand_size)
 
     def update(self, dt: float) -> None:
-        self.ctrl.update(dt)
+        if not self.paused:
+            self.ctrl.update(dt)
 
     # ======================================================================
     # Desenho
     # ======================================================================
     def draw(self, screen) -> None:
         screen.fill(theme.FELT_DARK)
-        cx, cy = self.layout.center
         pygame.draw.ellipse(screen, theme.FELT,
-                            pygame.Rect(0, 0, theme.WIDTH - 60, theme.HEIGHT - 40).move(30, 0))
+                            pygame.Rect(30, 10, theme.WIDTH - 60, theme.HEIGHT - 30))
         self._draw_piles(screen)
         self._draw_timer(screen)
         for p in self.ctrl.game.players:
             self._draw_player(screen, p)
         self._draw_drawn_card(screen)
         self._draw_texts(screen)
-        mouse = pygame.mouse.get_pos()
+
+        mouse = pygame.mouse.get_pos() if not self.paused else (-1, -1)
+        self.pause_btn.draw(screen, self.app.fonts, mouse)
         for b in self._buttons():
             b.draw(screen, self.app.fonts, mouse)
+
+        if self.app.settings.dev_mode:
+            self._draw_dev_overlay(screen, mouse)
         if self.ctrl.phase is Phase.GAME_OVER:
             self._draw_result(screen)
+        if self.paused:
+            self._draw_pause_overlay(screen)
 
     def _draw_piles(self, screen) -> None:
         f, g = self.app.fonts, self.ctrl.game
@@ -138,27 +199,28 @@ class TableScene:
         left = self.ctrl.reaction_time_left()
         if left <= 0:
             return
-        from vendado.config import REACTION_WINDOW_SECONDS
+        total = max(self.ctrl.reaction_seconds, 0.1)
         bar = self.layout.timer_rect()
         pygame.draw.rect(screen, theme.PANEL, bar, border_radius=5)
         fill = bar.copy()
-        fill.w = int(bar.w * left / REACTION_WINDOW_SECONDS)
-        color = theme.TIMER_OK if left > 1.0 else theme.TIMER_LOW
+        fill.w = int(bar.w * min(1.0, left / total))
+        color = theme.TIMER_OK if left > 1.2 else theme.TIMER_LOW
         pygame.draw.rect(screen, color, fill, border_radius=5)
-        draw_text(screen, f"Reação: {left:.1f}s", self.app.fonts.small, theme.WHITE,
-                  midtop=(bar.centerx, bar.bottom + 3))
+        draw_text(screen, f"Reação: {left:.1f}s  (Espaço: passar)",
+                  self.app.fonts.small, theme.WHITE, midtop=(bar.centerx, bar.bottom + 3))
 
     def _draw_player(self, screen, player) -> None:
         f, g, ctrl = self.app.fonts, self.ctrl.game, self.ctrl
         rects = self.layout.slot_rects(player.id, len(player.hand))
-        mouse = pygame.mouse.get_pos()
+        mouse = pygame.mouse.get_pos() if not self.paused else (-1, -1)
+        dev_reveal = self.app.settings.dev_mode and self.dev_reveal_all
 
         for slot, rect in enumerate(rects):
             card = player.hand[slot]
             if card is None:
                 draw_empty_slot(screen, rect)
                 continue
-            visible = ctrl.visible_card(player.id, slot)
+            visible = card if dev_reveal else ctrl.visible_card(player.id, slot)
             if visible:
                 draw_card_face(screen, rect, visible, f)
             else:
@@ -171,7 +233,7 @@ class TableScene:
             elif rect.collidepoint(mouse) and g.phase is not Phase.GAME_OVER:
                 draw_outline(screen, rect, theme.WHITE, 2)
 
-        # Nome, quantidade de cartas e etiquetas.
+        # Nome, quantidade de cartas e etiquetas. (Pontuação só no fim do jogo!)
         bounds = self.layout.hand_bounds(player.id, len(player.hand))
         is_current = g.current == player.id and g.phase is not Phase.GAME_OVER
         color = theme.GOLD if is_current else theme.WHITE
@@ -223,17 +285,25 @@ class TableScene:
             draw_text(screen, ctrl.message, f.bold, theme.TIMER_LOW,
                       midbottom=(theme.WIDTH // 2, human_bounds.top - 42))
 
-        # Histórico de jogadas, na lateral direita (longe da sua mão).
-        panel = pygame.Rect(theme.WIDTH - 305, 290, 290, 205)
+    def _draw_dev_overlay(self, screen, mouse) -> None:
+        """Painel temporário de desenvolvedor (F3): fase, fila, histórico e revelar cartas."""
+        f, g, ctrl = self.app.fonts, self.ctrl.game, self.ctrl
+        self.dev_reveal_btn.label = "Dev: Ocultar" if self.dev_reveal_all else "Dev: Revelar"
+        self.dev_reveal_btn.draw(screen, f, mouse)
+
+        panel = pygame.Rect(theme.WIDTH - 310, 260, 295, 250)
         surf = pygame.Surface(panel.size, pygame.SRCALPHA)
-        surf.fill((*theme.PANEL, 190))
+        surf.fill((*theme.PANEL, 210))
         screen.blit(surf, panel)
-        draw_text(screen, "Histórico", f.bold, theme.GOLD, topleft=(panel.x + 10, panel.y + 6))
+        pygame.draw.rect(screen, theme.CYAN, panel, 1, border_radius=6)
+
+        draw_text(screen, f"DEV • Fase: {g.phase.value}", f.bold, theme.CYAN,
+                  topleft=(panel.x + 10, panel.y + 8))
+        draw_text(screen, f"Turno: {ctrl.names[g.current]} | Fila J/Q: {len(g.ability_queue)}",
+                  f.small, theme.GRAY, topleft=(panel.x + 10, panel.y + 32))
         for i, line in enumerate(ctrl.log):
             draw_text(screen, line, f.small, theme.WHITE,
-                      topleft=(panel.x + 10, panel.y + 32 + i * 18))
-
-        draw_text(screen, "ESC: menu", f.small, theme.GRAY, topleft=(12, 8))
+                      topleft=(panel.x + 10, panel.y + 56 + i * 20))
 
     def _draw_result(self, screen) -> None:
         f, result = self.app.fonts, self.ctrl.game.result
@@ -250,3 +320,20 @@ class TableScene:
         for i, line in enumerate(lines):
             draw_text(screen, line, f.normal, theme.WHITE,
                       midtop=(box.centerx, box.y + 56 + i * 30))
+
+    def _draw_pause_overlay(self, screen) -> None:
+        """Diálogo de Pausa / Recuar: pergunta se quer continuar, ver regras, voltar ao menu ou sair."""
+        f = self.app.fonts
+        dim = pygame.Surface((theme.WIDTH, theme.HEIGHT), pygame.SRCALPHA)
+        dim.fill((0, 0, 0, 160))
+        screen.blit(dim, (0, 0))
+
+        box = pygame.Rect(0, 0, 380, 320)
+        box.center = (theme.WIDTH // 2, theme.HEIGHT // 2 + 10)
+        pygame.draw.rect(screen, theme.PANEL, box, border_radius=12)
+        pygame.draw.rect(screen, theme.GOLD, box, 2, border_radius=12)
+        draw_text(screen, "PARTIDA PAUSADA", f.big, theme.GOLD, midtop=(box.centerx, box.y + 18))
+
+        mouse = pygame.mouse.get_pos()
+        for b in self._pause_buttons():
+            b.draw(screen, f, mouse)
