@@ -27,8 +27,13 @@ HUMAN_ID = 0
 BOT_NAMES = ["Ana", "Beto", "Caio", "Duda", "Edu", "Fábio", "Gabi"]
 
 # Tempos (em segundos) para a partida ficar acompanhável.
-BOT_THINK_SECONDS = 0.9             # pausa antes de cada ação de turno de um bot
-BOT_REACTION_RANGE = (0.6, 2.2)     # quanto um bot demora para reagir na janela
+BOT_SPEED_PRESETS: dict[str, tuple[float, tuple[float, float]]] = {
+    "lento": (1.8, (1.8, 4.2)),
+    "normal": (1.2, (1.2, 3.6)),
+    "rapido": (0.6, (0.6, 1.8)),
+}
+BOT_THINK_SECONDS = 1.2             # padrão ("normal")
+BOT_REACTION_RANGE = (1.2, 3.6)     # padrão ("normal")
 REVEAL_SECONDS = 2.5                # quanto tempo uma carta espiada fica visível
 FAILED_REVEAL_SECONDS = 1.8         # carta revelada num erro de interceptação/roubo
 HIGHLIGHT_SECONDS = 1.2             # destaque visual de posições que mudaram
@@ -52,8 +57,14 @@ class GameController:
         seed: int | None = None,
         previous_result: MatchResult | None = None,
         first_player: int = 0,
+        reaction_seconds: float = config.REACTION_WINDOW_SECONDS,
+        bot_speed: str = "normal",
     ) -> None:
         self.rng = random.Random(seed)
+        self.reaction_seconds = reaction_seconds
+        think, react_range = BOT_SPEED_PRESETS.get(bot_speed, BOT_SPEED_PRESETS["normal"])
+        self.bot_think_seconds = think
+        self.bot_reaction_range = react_range
         self.names = ["Você"] + BOT_NAMES[:num_bots]
         self.game = Game(self.names, hand_size=hand_size, seed=seed,
                          first_player=first_player, previous_result=previous_result)
@@ -130,6 +141,8 @@ class GameController:
     def available_buttons(self) -> list[tuple[str, str]]:
         """Botões que fazem sentido agora: lista de (id, texto)."""
         g = self.game
+        if g.phase is Phase.REACTION:
+            return [("pass_reaction", "Passar reação")]
         if g.phase is Phase.END_OF_TURN and self.human_turn:
             return [("end_turn", "Encerrar turno"), ("call_end", "Pedir o fim!")]
         ability = g.current_ability
@@ -211,6 +224,9 @@ class GameController:
 
     def press_button(self, button_id: str) -> None:
         g = self.game
+        if button_id == "pass_reaction":
+            self._pass_reaction()
+            return
         actions = {
             "end_turn": lambda: g.end_turn(HUMAN_ID),
             "call_end": lambda: g.call_end(HUMAN_ID),
@@ -219,6 +235,22 @@ class GameController:
         if button_id in actions:
             self.q_selection = None
             self._safe(actions[button_id])
+
+    def _pass_reaction(self) -> None:
+        """Humano abre mão de reagir: acelera o fim da janela (se bots também não forem agir)."""
+        if self.game.phase is not Phase.REACTION:
+            return
+        if not self._bot_reactions:
+            self.game.close_reaction()
+            return
+        # Há bots com reação agendada: executa a mais próxima imediatamente.
+        earliest = min(when for when, _ in self._bot_reactions.values())
+        shift = earliest - self.time
+        if shift > 0:
+            self._bot_reactions = {
+                pid: (when - shift, choice) for pid, (when, choice) in self._bot_reactions.items()
+            }
+            self.reaction_deadline = max(self.time + 0.05, self.reaction_deadline - shift)
 
     def show_message(self, text: str) -> None:
         self.message = text
@@ -302,13 +334,16 @@ class GameController:
         if g.reaction_serial != self._reaction_serial:
             # Nova carta no descarte: reinicia o cronômetro e cada bot decide se reage.
             self._reaction_serial = g.reaction_serial
-            self.reaction_deadline = self.time + config.REACTION_WINDOW_SECONDS
+            self.reaction_deadline = self.time + self.reaction_seconds
             self._bot_reactions = {}
+            min_d, max_d = self.bot_reaction_range
+            max_d = min(max_d, max(min_d, self.reaction_seconds * 0.85))
+            min_d = min(min_d, max_d)
             for pid, bot in self.bots.items():
                 bot.observe(g)
                 choice = bot.choose_reaction(g)
                 if choice:
-                    delay = self.rng.uniform(*BOT_REACTION_RANGE)
+                    delay = self.rng.uniform(min_d, max_d)
                     self._bot_reactions[pid] = (self.time + delay, choice)
 
         # Executa as reações cujo tempo chegou (a mais rápida primeiro).
@@ -352,7 +387,7 @@ class GameController:
         key = (self.game.phase, actor, len(self.game.events))
         if key != self._bot_key:
             self._bot_key = key
-            self._bot_ready_at = self.time + BOT_THINK_SECONDS
+            self._bot_ready_at = self.time + self.bot_think_seconds
             return
         if self.time >= self._bot_ready_at:
             self._execute_bot_turn(actor)
