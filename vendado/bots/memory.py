@@ -55,6 +55,24 @@ class BotMemory:
     def _forget(self, pos: Position) -> Card | None:
         return self.known.pop(pos, None)
 
+    def _shift_left(self, player_id: int, removed_slot: int) -> None:
+        """Quando uma carta sai sem deixar buraco, as seguintes recuam 1 posição."""
+        updated: dict[Position, Card] = {}
+        for (pid, slot), card in list(self.known.items()):
+            if pid == player_id and slot > removed_slot:
+                del self.known[(pid, slot)]
+                updated[(pid, slot - 1)] = card
+        self.known.update(updated)
+
+    def _shift_right(self, player_id: int, inserted_slot: int) -> None:
+        """Quando uma carta entra numa posição (Roubo), as seguintes avançam 1."""
+        updated: dict[Position, Card] = {}
+        for (pid, slot), card in list(self.known.items()):
+            if pid == player_id and slot >= inserted_slot:
+                del self.known[(pid, slot)]
+                updated[(pid, slot + 1)] = card
+        self.known.update(updated)
+
     def _apply(self, e: Event) -> None:
         d, t = e.data, e.type
 
@@ -75,11 +93,13 @@ class BotMemory:
                 self._forget(pos)                   # outro jogador colocou algo desconhecido
 
         elif t is EventType.CARD_DISCARDED:
-            # Cartas que saíram da mão por Interceptação/Roubo deixam a posição vazia.
+            # Cartas que saíram da mão por Interceptação/Roubo fazem as seguintes recuarem.
             if d["source"] == "intercept":
                 self._forget((d["player"], d["slot"]))
+                self._shift_left(d["player"], d["slot"])
             elif d["source"] == "steal":
                 self._forget((d["target"], d["slot"]))
+                self._shift_left(d["target"], d["slot"])
 
         elif t is EventType.INTERCEPT_FAILED:
             self.known[(d["player"], d["slot"])] = d["card"]   # carta foi revelada
@@ -87,13 +107,12 @@ class BotMemory:
             self.known[(d["target"], d["slot"])] = d["card"]
 
         elif t is EventType.CARD_GIVEN:
-            # A carta muda de dono: a lembrança acompanha a carta.
+            # A carta muda de dono: sai da mão do ladrão e entra na posição do alvo.
             card = self._forget((d["player"], d["from_slot"]))
-            to_pos = (d["target"], d["to_slot"])
+            self._shift_left(d["player"], d["from_slot"])
+            self._shift_right(d["target"], d["to_slot"])
             if card is not None:
-                self.known[to_pos] = card
-            else:
-                self._forget(to_pos)
+                self.known[(d["target"], d["to_slot"])] = card
 
         elif t is EventType.SWAP_USED:
             a, b = tuple(d["a"]), tuple(d["b"])

@@ -24,7 +24,7 @@ from vendado.engine.scoring import MatchResult
 from vendado.ui.messages import describe_event
 
 HUMAN_ID = 0
-BOT_NAMES = ["Ana", "Beto", "Caio", "Duda", "Edu", "Fábio", "Gabi"]
+BOT_NAMES = ["Ana", "Beto", "Caio", "Duda", "Edu", "Fábio", "Gabi", "Léo", "Nina", "Rafa"]
 
 # Tempos (em segundos) para a partida ficar acompanhável.
 BOT_SPEED_PRESETS: dict[str, tuple[float, tuple[float, float]]] = {
@@ -35,7 +35,7 @@ BOT_SPEED_PRESETS: dict[str, tuple[float, tuple[float, float]]] = {
 BOT_THINK_SECONDS = 1.2             # padrão ("normal")
 BOT_REACTION_RANGE = (1.2, 3.6)     # padrão ("normal")
 REVEAL_SECONDS = 2.5                # quanto tempo uma carta espiada fica visível
-FAILED_REVEAL_SECONDS = 1.8         # carta revelada num erro de interceptação/roubo
+FAILED_REVEAL_SECONDS = 2.5         # carta revelada num erro de interceptação/roubo
 HIGHLIGHT_SECONDS = 1.2             # destaque visual de posições que mudaram
 MESSAGE_SECONDS = 2.5
 
@@ -65,7 +65,7 @@ class GameController:
         think, react_range = BOT_SPEED_PRESETS.get(bot_speed, BOT_SPEED_PRESETS["normal"])
         self.bot_think_seconds = think
         self.bot_reaction_range = react_range
-        self.names = ["Você"] + BOT_NAMES[:num_bots]
+        self.names = ["Você"] + self.rng.sample(BOT_NAMES, num_bots)
         self.game = Game(self.names, hand_size=hand_size, seed=seed,
                          first_player=first_player, previous_result=previous_result)
         self.bots: dict[int, Bot] = {
@@ -75,7 +75,8 @@ class GameController:
 
         self.time = 0.0                                   # relógio interno
         self.reveals: dict[Position, Reveal] = {}         # cartas visíveis ao humano
-        self.highlights: dict[Position, float] = {}       # posições destacadas
+        self.highlights: dict[Position, float] = {}       # posições destacadas (dourado)
+        self.error_highlights: dict[Position, float] = {} # posições de erro (vermelho)
         self.log: deque[str] = deque(maxlen=9)            # histórico na tela
         self.message = ""                                 # aviso temporário
         self._message_until = 0.0
@@ -287,6 +288,7 @@ class GameController:
     def _expire_visuals(self) -> None:
         self.reveals = {k: v for k, v in self.reveals.items() if v.expires > self.time}
         self.highlights = {k: v for k, v in self.highlights.items() if v > self.time}
+        self.error_highlights = {k: v for k, v in self.error_highlights.items() if v > self.time}
         if self.message and self.time > self._message_until:
             self.message = ""
 
@@ -302,15 +304,34 @@ class GameController:
             self._visual_effects(e)
         self._event_cursor = len(events)
 
+    def _shift_visuals(self, pid: int, from_slot: int, delta: int) -> None:
+        """Mantém revelações e destaques alinhados quando cartas deslizam na mão."""
+        for store in (self.reveals, self.highlights, self.error_highlights):
+            moved = {}
+            for (p, s), val in list(store.items()):
+                if p == pid and (s > from_slot if delta < 0 else s >= from_slot):
+                    del store[(p, s)]
+                    moved[(p, s + delta)] = val
+            store.update(moved)
+
     def _visual_effects(self, e) -> None:
         d, t = e.data, e.type
         until = self.time + HIGHLIGHT_SECONDS
-        if t in (EventType.INTERCEPT_FAILED,):
+        if t is EventType.INTERCEPT_FAILED:
             self._reveal(d["player"], d["slot"], d["card"], FAILED_REVEAL_SECONDS)
+            self.error_highlights[(d["player"], d["slot"])] = self.time + FAILED_REVEAL_SECONDS
+            self.show_message(f"{self.names[d['player']]} errou a interceptação!")
         elif t is EventType.STEAL_FAILED:
             self._reveal(d["target"], d["slot"], d["card"], FAILED_REVEAL_SECONDS)
+            self.error_highlights[(d["target"], d["slot"])] = self.time + FAILED_REVEAL_SECONDS
+            self.show_message(f"{self.names[d['player']]} errou o roubo!")
         elif t is EventType.CONTINUITY_PEEK:
             self._reveal(d["owner"], d["slot"], d["card"], REVEAL_SECONDS + 1)
+        elif t is EventType.CARD_DISCARDED:
+            if d["source"] == "intercept":
+                self._shift_visuals(d["player"], d["slot"], -1)
+            elif d["source"] == "steal":
+                self._shift_visuals(d["target"], d["slot"], -1)
         elif t in (EventType.HAND_SWAPPED, EventType.PENALTY):
             self.highlights[(d["player"], d["slot"])] = until
         elif t is EventType.PEEK_USED:
@@ -319,6 +340,8 @@ class GameController:
             self.highlights[tuple(d["a"])] = until
             self.highlights[tuple(d["b"])] = until
         elif t is EventType.CARD_GIVEN:
+            self._shift_visuals(d["player"], d["from_slot"], -1)
+            self._shift_visuals(d["target"], d["to_slot"], +1)
             self.highlights[(d["target"], d["to_slot"])] = until
 
     # ---------------------------------------------------------------- bots

@@ -159,7 +159,7 @@ class TableScene:
         self._draw_drawn_card(screen)
         self._draw_texts(screen)
 
-        mouse = pygame.mouse.get_pos() if not self.paused else (-1, -1)
+        mouse = self.app.mouse_pos() if not self.paused else (-1, -1)
         self.pause_btn.draw(screen, self.app.fonts, mouse)
         for b in self._buttons():
             b.draw(screen, self.app.fonts, mouse)
@@ -212,42 +212,46 @@ class TableScene:
     def _draw_player(self, screen, player) -> None:
         f, g, ctrl = self.app.fonts, self.ctrl.game, self.ctrl
         rects = self.layout.slot_rects(player.id, len(player.hand))
-        mouse = pygame.mouse.get_pos() if not self.paused else (-1, -1)
+        mouse = self.app.mouse_pos() if not self.paused else (-1, -1)
         dev_reveal = self.app.settings.dev_mode and self.dev_reveal_all
 
         for slot, rect in enumerate(rects):
             card = player.hand[slot]
-            if card is None:
-                draw_empty_slot(screen, rect)
-                continue
             visible = card if dev_reveal else ctrl.visible_card(player.id, slot)
             if visible:
                 draw_card_face(screen, rect, visible, f)
             else:
                 draw_card_back(screen, rect)
-            # Contornos: seleção da Dama > destaque de mudança > mouse por cima.
+            # Contornos: seleção da Dama > erro > destaque de mudança > mouse por cima.
             if ctrl.q_selection == (player.id, slot):
                 draw_outline(screen, rect, theme.CYAN, 4)
+            elif (player.id, slot) in ctrl.error_highlights:
+                draw_outline(screen, rect, theme.RED, 4)
             elif (player.id, slot) in ctrl.highlights:
                 draw_outline(screen, rect, theme.GOLD)
             elif rect.collidepoint(mouse) and g.phase is not Phase.GAME_OVER:
                 draw_outline(screen, rect, theme.WHITE, 2)
 
-        # Nome, quantidade de cartas e etiquetas. (Pontuação só no fim do jogo!)
+        # Nome e etiquetas (sem quantidade de cartas; pontuação só no fim de jogo).
         bounds = self.layout.hand_bounds(player.id, len(player.hand))
         is_current = g.current == player.id and g.phase is not Phase.GAME_OVER
-        color = theme.GOLD if is_current else theme.WHITE
-        label = f"{ctrl.names[player.id]}  ({player.card_count})"
+        label = f"> {ctrl.names[player.id]}" if is_current else ctrl.names[player.id]
         if g.end_caller == player.id:
             label += "  • pediu o fim"
         if player.is_out:
             label += "  • saiu"
         if g.phase is Phase.GAME_OVER:
             label += f"  = {player.score} pts"
-        if self.layout.relative(player.id) == 0:
-            draw_text(screen, label, f.bold, color, midtop=(bounds.centerx, bounds.bottom + 6))
-        else:
-            draw_text(screen, label, f.bold, color, midbottom=(bounds.centerx, bounds.top - 4))
+
+        pos = {"midtop": (bounds.centerx, bounds.bottom + 8)} if self.layout.relative(player.id) == 0 \
+            else {"midbottom": (bounds.centerx, bounds.top - 8)}
+        text_img = f.bold.render(label, True, theme.GOLD if is_current else theme.WHITE)
+        text_rect = text_img.get_rect(**pos)
+        if is_current:
+            pill = text_rect.inflate(18, 6)
+            pygame.draw.rect(screen, theme.PANEL, pill, border_radius=10)
+            pygame.draw.rect(screen, theme.GOLD, pill, 2, border_radius=10)
+        screen.blit(text_img, text_rect)
 
     def _draw_drawn_card(self, screen) -> None:
         g, f = self.ctrl.game, self.app.fonts
@@ -270,20 +274,20 @@ class TableScene:
 
         # Dica do que fazer agora, logo acima da sua mão.
         draw_text(screen, ctrl.hint(), f.bold, theme.GOLD,
-                  midbottom=(theme.WIDTH // 2, human_bounds.top - 14))
+                  midbottom=(theme.WIDTH // 2, human_bounds.top - 12))
 
-        # Habilidade em andamento.
+        # Habilidade em andamento (ocupa o espaço abaixo do descarte quando não há timer).
         ability = ctrl.game.current_ability
         if ability:
             name = "J - Espiar" if ability.rank is Rank.JACK else "Q - Trocar"
             pending = len(ctrl.game.ability_queue)
             draw_text(screen, f"Habilidade: {name}  (fila: {pending})", f.small, theme.CYAN,
-                      midtop=(self.layout.center[0], self.layout.timer_rect().bottom + 24))
+                      midtop=(self.layout.center[0], self.layout.discard_rect().bottom + 14))
 
-        # Aviso temporário (ex.: ação inválida).
+        # Aviso temporário (ex.: ação inválida ou erro de roubo).
         if ctrl.message:
             draw_text(screen, ctrl.message, f.bold, theme.TIMER_LOW,
-                      midbottom=(theme.WIDTH // 2, human_bounds.top - 42))
+                      midbottom=(theme.WIDTH // 2, human_bounds.top - 36))
 
     def _draw_dev_overlay(self, screen, mouse) -> None:
         """Painel temporário de desenvolvedor (F3): fase, fila, histórico e revelar cartas."""
@@ -334,6 +338,6 @@ class TableScene:
         pygame.draw.rect(screen, theme.GOLD, box, 2, border_radius=12)
         draw_text(screen, "PARTIDA PAUSADA", f.big, theme.GOLD, midtop=(box.centerx, box.y + 18))
 
-        mouse = pygame.mouse.get_pos()
+        mouse = self.app.mouse_pos()
         for b in self._pause_buttons():
             b.draw(screen, f, mouse)

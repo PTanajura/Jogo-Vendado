@@ -75,6 +75,6 @@ class SettingsScene:
         draw_text(screen, "Dica: pressione F3 a qualquer momento para ativar/desativar o Modo Dev.",
                   f.small, theme.GRAY, center=(cx, 488))
 
-        mouse = pygame.mouse.get_pos()
+        mouse = self.app.mouse_pos()
         for b in self.buttons:
             b.draw(screen, f, mouse)

@@ -56,26 +56,55 @@ class SimpleBot(Bot):
 
     def choose_ability(self, game: Game) -> AbilityChoice:
         ability = game.current_ability
+        others = [p for p in game.players if p.id != self.id and not p.is_out]
+
         if ability.rank is Rank.JACK:
+            # 1º: conhece as próprias cartas desconhecidas.
             unknown = self.memory.unknown_own_slots(game)
             if unknown:
                 return ("peek", self.id, self.rng.choice(unknown))
-            others = [p for p in game.players if p.id != self.id and not p.is_out]
+            # 2º: já conhece toda a própria mão -> espia cartas desconhecidas dos oponentes.
+            opp_unknown = [
+                (p.id, s) for p in others
+                for s in p.filled_slots if s not in self.memory.known_of(game, p.id)
+            ]
+            if opp_unknown:
+                pid, slot = self.rng.choice(opp_unknown)
+                return ("peek", pid, slot)
             if others:
                 target = self.rng.choice(others)
                 return ("peek", target.id, self.rng.choice(target.filled_slots))
             return ("skip",)
 
-        # Dama: troca sua pior carta conhecida por uma carta baixa conhecida de oponente.
+        # Dama (Q):
+        # 1º: se encontrar qualquer carta menor na mão de um oponente, troca pela sua pior.
         own = self.memory.known_own(game)
-        if own:
+        if own and others:
             worst_slot = max(own, key=lambda s: own[s].points)
-            for p in game.players:
-                if p.id == self.id or p.is_out:
-                    continue
-                for slot, card in self.memory.known_of(game, p.id).items():
-                    if card.points + 5 <= own[worst_slot].points:
-                        return ("swap", (self.id, worst_slot), (p.id, slot))
+            opp_known = [
+                (p.id, s, c) for p in others
+                for s, c in self.memory.known_of(game, p.id).items()
+            ]
+            if opp_known:
+                best_pid, best_slot, best_card = min(opp_known, key=lambda item: item[2].points)
+                if best_card.points < own[worst_slot].points:
+                    return ("swap", (self.id, worst_slot), (best_pid, best_slot))
+
+            # 2º: se tiver carta alta (>= 8 pts), arrisca trocar por uma desconhecida de oponente.
+            if own[worst_slot].points >= 8:
+                opp_unknown = [
+                    (p.id, s) for p in others
+                    for s in p.filled_slots if s not in self.memory.known_of(game, p.id)
+                ]
+                if opp_unknown:
+                    pid, slot = self.rng.choice(opp_unknown)
+                    return ("swap", (self.id, worst_slot), (pid, slot))
+
+        # 3º: mão já boa -> troca cartas de oponentes para atrapalhar a memória deles.
+        opp_positions = [(p.id, s) for p in others for s in p.filled_slots]
+        if len(opp_positions) >= 2:
+            a, b = self.rng.sample(opp_positions, 2)
+            return ("swap", a, b)
         return ("skip",)
 
     def wants_to_end(self, game: Game) -> bool:
