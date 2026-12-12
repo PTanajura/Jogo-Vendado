@@ -24,7 +24,7 @@ MAX_DEALT_FRACTION = 0.5
 # --- Tempo -----------------------------------------------------------------
 # Janela (em segundos) para Interceptações e Roubos após uma carta ir ao descarte.
 # Obs.: o MOTOR não conta tempo; quem controla o relógio é a interface/controlador.
-REACTION_WINDOW_SECONDS = 3.0
+REACTION_WINDOW_SECONDS = 5.0
 
 
 def recommended_decks(num_players: int, hand_size: int = DEFAULT_HAND_SIZE) -> int:
