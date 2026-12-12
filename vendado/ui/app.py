@@ -6,9 +6,11 @@ O game loop repete ~60 vezes por segundo:
     2. atualiza a cena atual (lógica e tempo);
     3. desenha a cena e mostra na tela.
 
-Por que `async`? Para hospedar no navegador no futuro (com pygbag), o laço
-precisa "ceder a vez" ao navegador a cada quadro com `await asyncio.sleep(0)`.
-No computador isso não muda nada.
+Tela cheia segura:
+    Tudo é sempre desenhado numa superfície lógica 1280x720 (16:9).
+    Em tela cheia, abrimos a resolução nativa do monitor sem SDL renderer
+    (evita o crash `failed to create renderer`) e escalamos o quadro mantendo
+    a proporção, convertendo também os cliques do mouse.
 """
 
 from __future__ import annotations
@@ -27,7 +29,9 @@ class App:
         pygame.init()
         pygame.display.set_caption(theme.TITLE)
         self.settings = settings or load_settings()
-        self.screen = self._create_screen()
+        self._scale_rect = pygame.Rect(0, 0, theme.WIDTH, theme.HEIGHT)
+        self._display = self._create_display()
+        self.screen = self._make_canvas()
         self.clock = pygame.time.Clock()
         self.fonts = Fonts()
         self.running = True
@@ -35,13 +39,51 @@ class App:
         from vendado.ui.menu_scene import MenuScene
         self.scene = MenuScene(self)   # cena atual (menu ou mesa)
 
-    def _create_screen(self) -> pygame.Surface:
-        flags = pygame.FULLSCREEN | pygame.SCALED if self.settings.fullscreen else 0
-        return pygame.display.set_mode((theme.WIDTH, theme.HEIGHT), flags)
+    def _create_display(self) -> pygame.Surface:
+        if self.settings.fullscreen:
+            try:
+                disp = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+                self._update_scale_rect(disp.get_size())
+                return disp
+            except pygame.error:
+                self.settings.fullscreen = False
+        self._scale_rect = pygame.Rect(0, 0, theme.WIDTH, theme.HEIGHT)
+        return pygame.display.set_mode((theme.WIDTH, theme.HEIGHT))
+
+    def _make_canvas(self) -> pygame.Surface:
+        if self.settings.fullscreen:
+            return pygame.Surface((theme.WIDTH, theme.HEIGHT))
+        return self._display
+
+    def _update_scale_rect(self, disp_size: tuple[int, int]) -> None:
+        dw, dh = disp_size
+        scale = min(dw / theme.WIDTH, dh / theme.HEIGHT)
+        w, h = int(theme.WIDTH * scale), int(theme.HEIGHT * scale)
+        self._scale_rect = pygame.Rect((dw - w) // 2, (dh - h) // 2, w, h)
 
     def apply_display(self) -> None:
         """Reaplica modo janela / tela cheia quando o usuário muda nas configurações."""
-        self.screen = self._create_screen()
+        self._display = self._create_display()
+        self.screen = self._make_canvas()
+
+    def to_logical(self, pos: tuple[int, int]) -> tuple[int, int]:
+        """Converte uma coordenada da janela/tela cheia para 1280x720."""
+        if not self.settings.fullscreen:
+            return pos
+        r = self._scale_rect
+        lx = int((pos[0] - r.x) * theme.WIDTH / max(r.w, 1))
+        ly = int((pos[1] - r.y) * theme.HEIGHT / max(r.h, 1))
+        return (lx, ly)
+
+    def mouse_pos(self) -> tuple[int, int]:
+        return self.to_logical(pygame.mouse.get_pos())
+
+    def _present(self) -> None:
+        if self.settings.fullscreen:
+            self._display.fill((0, 0, 0))
+            scaled = pygame.transform.smoothscale(self.screen, self._scale_rect.size)
+            self._display.blit(scaled, self._scale_rect)
+        pygame.display.flip()
 
     async def run(self) -> None:
         while self.running:
@@ -53,9 +95,12 @@ class App:
                     self.settings.dev_mode = not self.settings.dev_mode
                     save_settings(self.settings)
                 else:
+                    if hasattr(event, "pos") and self.settings.fullscreen:
+                        data = dict(event.dict, pos=self.to_logical(event.pos))
+                        event = pygame.event.Event(event.type, data)
                     self.scene.handle(event)
             self.scene.update(dt)
             self.scene.draw(self.screen)
-            pygame.display.flip()
+            self._present()
             await asyncio.sleep(0)
         pygame.quit()

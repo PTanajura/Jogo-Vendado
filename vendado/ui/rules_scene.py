@@ -120,7 +120,7 @@ class RulesScene:
         cx = theme.WIDTH // 2
         draw_text(screen, "REGRAS DO VENDADO", f.big, theme.GOLD, center=(cx, 52))
 
-        mouse = pygame.mouse.get_pos()
+        mouse = self.app.mouse_pos()
         for i, b in enumerate(self.tab_buttons):
             if i == self.tab:
                 pygame.draw.rect(screen, theme.WHITE, b.rect.inflate(6, 6), 2, border_radius=12)

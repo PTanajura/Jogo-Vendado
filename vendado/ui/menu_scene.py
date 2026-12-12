@@ -23,14 +23,14 @@ class MenuScene:
         cx = theme.WIDTH // 2
         # Cada opção tem um botão "-" e um "+" ao lado do valor.
         self.buttons = [
-            Button("bots-", "-", pygame.Rect(cx + 60, 255, 44, 44)),
-            Button("bots+", "+", pygame.Rect(cx + 170, 255, 44, 44)),
-            Button("hand-", "-", pygame.Rect(cx + 60, 325, 44, 44)),
-            Button("hand+", "+", pygame.Rect(cx + 170, 325, 44, 44)),
-            Button("play", "Jogar", pygame.Rect(cx - 120, 425, 240, 54)),
-            Button("rules", "Regras", pygame.Rect(cx - 185, 495, 175, 44)),
-            Button("settings", "Configurações", pygame.Rect(cx + 10, 495, 175, 44)),
-            Button("quit", "Sair", pygame.Rect(cx - 120, 555, 240, 42)),
+            Button("bots-", "-", pygame.Rect(cx + 60, 240, 44, 44)),
+            Button("bots+", "+", pygame.Rect(cx + 170, 240, 44, 44)),
+            Button("hand-", "-", pygame.Rect(cx + 60, 310, 44, 44)),
+            Button("hand+", "+", pygame.Rect(cx + 170, 310, 44, 44)),
+            Button("play", "Jogar", pygame.Rect(cx - 125, 410, 250, 48)),
+            Button("rules", "Regras", pygame.Rect(cx - 125, 470, 250, 46)),
+            Button("settings", "Configurações", pygame.Rect(cx - 125, 528, 250, 46)),
+            Button("quit", "Sair", pygame.Rect(cx - 125, 586, 250, 44)),
         ]
 
     def handle(self, event) -> None:
@@ -72,21 +72,21 @@ class MenuScene:
         f = self.app.fonts
         screen.fill(theme.FELT_DARK)
         cx = theme.WIDTH // 2
-        draw_text(screen, "VENDADO", f.title, theme.GOLD, center=(cx, 125))
-        draw_text(screen, "memória, blefe e reflexo", f.normal, theme.WHITE, center=(cx, 185))
+        draw_text(screen, "VENDADO", f.title, theme.GOLD, center=(cx, 115))
+        draw_text(screen, "memória, blefe e reflexo", f.normal, theme.WHITE, center=(cx, 172))
 
-        draw_text(screen, "Oponentes (bots):", f.bold, theme.WHITE, midright=(cx + 40, 277))
-        draw_text(screen, str(self.num_bots), f.big, theme.GOLD, center=(cx + 137, 277))
-        draw_text(screen, "Cartas na mão:", f.bold, theme.WHITE, midright=(cx + 40, 347))
-        draw_text(screen, str(self.hand_size), f.big, theme.GOLD, center=(cx + 137, 347))
+        draw_text(screen, "Oponentes (bots):", f.bold, theme.WHITE, midright=(cx + 40, 262))
+        draw_text(screen, str(self.num_bots), f.big, theme.GOLD, center=(cx + 137, 262))
+        draw_text(screen, "Cartas na mão:", f.bold, theme.WHITE, midright=(cx + 40, 332))
+        draw_text(screen, str(self.hand_size), f.big, theme.GOLD, center=(cx + 137, 332))
 
         decks = config.recommended_decks(self.num_bots + 1, self.hand_size)
         draw_text(screen, f"Baralhos: {decks}  |  Dificuldade: Médio (em breve)",
-                  f.small, theme.GRAY, center=(cx, 395))
+                  f.small, theme.GRAY, center=(cx, 380))
 
         if self.app.settings.dev_mode:
             draw_text(screen, "[MODO DEV ATIVO - F3]", f.small, theme.CYAN, topright=(theme.WIDTH - 16, 12))
 
-        mouse = pygame.mouse.get_pos()
+        mouse = self.app.mouse_pos()
         for b in self.buttons:
             b.draw(screen, f, mouse)

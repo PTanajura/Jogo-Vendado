@@ -24,7 +24,7 @@ class TableLayout:
         self.w, self.h = width, height
         self.n = num_players
         self.human_id = human_id
-        self.center = (width // 2, height // 2 - 40)   # centro da mesa
+        self.center = (width // 2, height // 2 - 75)   # centro da mesa (deixa folga embaixo)
 
     # ---------------------------------------------------------------- assentos
     def relative(self, pid: int) -> int:
@@ -41,12 +41,12 @@ class TableLayout:
         """Centro da área da mão do jogador."""
         rel = self.relative(pid)
         if rel == 0:
-            return (self.w // 2, self.h - 125)
+            return (self.w // 2, self.h - 108)
         # Oponentes distribuídos no arco superior: ângulo de 180° (esquerda) até 0° (direita).
         opponents = self.n - 1
         angle = math.pi - rel / (opponents + 1) * math.pi
         cx, cy = self.center
-        rx, ry = self.w / 2 - 170, self.h / 2 - 110
+        rx, ry = self.w / 2 - 170, self.h / 2 - 115
         return (int(cx + rx * math.cos(angle)), int(cy - ry * math.sin(angle)))
 
     # ---------------------------------------------------------------- cartas
@@ -67,7 +67,7 @@ class TableLayout:
         cx, cy = self.seat_center(pid)
         left = cx - grid_w // 2
         top = cy - grid_h // 2
-        top = max(28, min(top, self.h - grid_h - 30))  # nunca sai da tela
+        top = max(38, min(top, self.h - grid_h - 36))  # nunca sai da tela e deixa espaço pro nome
         return [
             pygame.Rect(left + (i % cols) * (cw + gap), top + (i // cols) * (ch + gap), cw, ch)
             for i in range(hand_len)
@@ -99,5 +99,5 @@ class TableLayout:
 
     def timer_rect(self) -> pygame.Rect:
         r = pygame.Rect(0, 0, 220, 10)
-        r.center = (self.center[0], self.discard_rect().bottom + 22)
+        r.center = (self.center[0], self.discard_rect().bottom + 16)
         return r
