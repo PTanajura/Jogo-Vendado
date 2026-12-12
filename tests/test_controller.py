@@ -46,7 +46,7 @@ def test_espiada_inicial_aparece_e_depois_some(ctrl):
     assert ctrl.visible_card(HUMAN_ID, 0) is None
 
 
-def test_janela_de_reacao_fecha_em_3_segundos(ctrl):
+def test_janela_de_reacao_fecha_em_5_segundos(ctrl):
     quiet_bots(ctrl)
     ctrl.game.draw_pile.append(card("5C"))
     ctrl.click_draw_pile()
@@ -57,6 +57,30 @@ def test_janela_de_reacao_fecha_em_3_segundos(ctrl):
     assert ctrl.phase is Phase.REACTION          # ainda aberta
     run(ctrl, 0.5)
     assert ctrl.phase is Phase.END_OF_TURN       # fechou
+
+
+def test_passar_reacao_fecha_quando_ninguem_vai_agir(ctrl):
+    quiet_bots(ctrl)
+    ctrl.game.draw_pile.append(card("5C"))
+    ctrl.click_draw_pile()
+    ctrl.click_discard_pile()
+    ctrl.update(DT)
+    assert ctrl.phase is Phase.REACTION
+    ctrl.press_button("pass_reaction")
+    assert ctrl.phase is Phase.END_OF_TURN
+
+
+def test_passar_reacao_nao_impede_bot_de_reagir(ctrl):
+    quiet_bots(ctrl)
+    ctrl.game.players[1].hand = hand("5H", "2C", "3S", "4D")
+    ctrl.bots[1].choose_reaction = lambda g: ("intercept", [0])
+    ctrl.game.draw_pile.append(card("5C"))
+    ctrl.click_draw_pile()
+    ctrl.click_discard_pile()
+    ctrl.update(DT)
+    ctrl.press_button("pass_reaction")
+    ctrl.update(DT)
+    assert ctrl.game.players[1].card_count == 3  # bot ainda executou a interceptação
 
 
 def test_interceptacao_certa_reinicia_a_janela(ctrl):

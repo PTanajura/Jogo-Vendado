@@ -45,8 +45,9 @@ def test_monte_e_descarte_nao_cobrem_as_maos():
 
 @pytest.fixture
 def app():
+    from vendado.settings import UserSettings
     from vendado.ui.app import App
-    a = App()
+    a = App(UserSettings())
     yield a
     pygame.quit()
 
@@ -74,3 +75,38 @@ def test_clique_na_tela_vira_acao(app):
     click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=rect.center)
     scene.handle(click)
     assert scene.ctrl.game.initial_peeks[0] == 2   # clicou na sua 3ª carta
+
+
+def test_pausa_congela_relogio_e_esc_alterna(app):
+    from vendado.ui.table_scene import TableScene
+    scene = TableScene(app, 2, 4, seed=1)
+    scene.update(1 / 30)
+    t_before = scene.ctrl.time
+    esc = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
+    scene.handle(esc)
+    assert scene.paused is True
+    scene.update(2.0)
+    assert scene.ctrl.time == t_before             # tempo não anda pausado
+    scene.draw(app.screen)
+    scene.handle(esc)
+    assert scene.paused is False
+
+
+def test_telas_regras_config_e_modo_dev(app):
+    from vendado.ui.rules_scene import RulesScene
+    from vendado.ui.settings_scene import SettingsScene
+    from vendado.ui.table_scene import TableScene
+
+    rules = RulesScene(app, app.scene)
+    rules.draw(app.screen)
+    rules.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+    assert app.scene is not rules
+
+    settings = SettingsScene(app, app.scene)
+    settings.draw(app.screen)
+
+    app.settings.dev_mode = True
+    table = TableScene(app, 2, 4, seed=1)
+    table.dev_reveal_all = True
+    table.update(1 / 30)
+    table.draw(app.screen)
