@@ -3,8 +3,8 @@ Tema visual: tamanhos da janela, cores e medidas das cartas.
 Mudar a "cara" do jogo começa por aqui.
 """
 
-# --- Janela ---------------------------------------------------------------
-WIDTH, HEIGHT = 1280, 760
+# --- Janela (Widescreen 16:9) ---------------------------------------------
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 TITLE = "Vendado"
 

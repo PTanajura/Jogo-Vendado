@@ -16,3 +16,6 @@ Thumbs.db
 # Builds futuros (ex.: versão web com pygbag)
 build/
 dist/
+
+# Preferências locais do usuário
+vendado_settings.json
