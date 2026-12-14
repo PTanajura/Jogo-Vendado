@@ -85,6 +85,29 @@ class App:
             self._display.blit(scaled, self._scale_rect)
         pygame.display.flip()
 
+    def current_file_label(self) -> str:
+        """Retorna o arquivo e a classe da cena em execução no momento."""
+        cls = type(self.scene)
+        path = cls.__module__.replace(".", "/") + ".py"
+        return f"DEV: {path} ({cls.__name__})"
+
+    def _draw_dev_badge(self) -> None:
+        if not self.settings.dev_mode:
+            return
+        from vendado.ui.render import draw_text
+        y = 54 if hasattr(self.scene, "dev_reveal_btn") else 12
+        label = self.current_file_label()
+        img = self.fonts.small.render(label, True, theme.CYAN)
+        rect = img.get_rect(topright=(theme.WIDTH - 16, y))
+        pill = rect.inflate(14, 8)
+        pygame.draw.rect(self.screen, theme.PANEL, pill, border_radius=6)
+        pygame.draw.rect(self.screen, theme.CYAN, pill, 1, border_radius=6)
+        draw_text(self.screen, label, self.fonts.small, theme.CYAN, topleft=rect.topleft)
+
+    def draw(self) -> None:
+        self.scene.draw(self.screen)
+        self._draw_dev_badge()
+
     async def run(self) -> None:
         while self.running:
             dt = self.clock.tick(theme.FPS) / 1000  # segundos desde o último quadro
@@ -100,7 +123,7 @@ class App:
                         event = pygame.event.Event(event.type, data)
                     self.scene.handle(event)
             self.scene.update(dt)
-            self.scene.draw(self.screen)
+            self.draw()
             self._present()
             await asyncio.sleep(0)
         pygame.quit()
