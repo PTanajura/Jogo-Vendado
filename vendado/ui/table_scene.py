@@ -31,9 +31,11 @@ class TableScene:
             num_bots, hand_size, seed=seed,
             previous_result=previous_result, first_player=first_player,
             reaction_seconds=s.reaction_seconds, bot_speed=s.bot_speed,
+            auto_compact=s.auto_compact,
         )
         self.layout = TableLayout(theme.WIDTH, theme.HEIGHT, num_bots + 1, HUMAN_ID)
         self.paused = False
+        self.confirm_end = False
         self.dev_reveal_all = False
 
         self.pause_btn = Button("pause", "Pausa (ESC)", pygame.Rect(16, 12, 128, 34))
@@ -45,10 +47,16 @@ class TableScene:
     def handle(self, event) -> None:
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
-                self.paused = not self.paused
+                if self.confirm_end:
+                    self.confirm_end = False
+                else:
+                    self.paused = not self.paused
                 return
-            if not self.paused and event.key == pygame.K_SPACE and self.ctrl.phase is Phase.REACTION:
-                self.ctrl.press_button("pass_reaction")
+            if not self.paused and not self.confirm_end and event.key == pygame.K_SPACE:
+                if self.ctrl.phase is Phase.REACTION:
+                    self.ctrl.press_button("pass_reaction")
+                elif self.ctrl.phase is Phase.END_OF_TURN and self.ctrl.human_turn:
+                    self.ctrl.press_button("end_turn")
                 return
 
         if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
@@ -59,6 +67,13 @@ class TableScene:
             for b in self._pause_buttons():
                 if b.hit(pos):
                     self._press_pause(b.id)
+                    return
+            return
+
+        if self.confirm_end:
+            for b in self._confirm_end_buttons():
+                if b.hit(pos):
+                    self._press_confirm_end(b.id)
                     return
             return
 
@@ -94,14 +109,32 @@ class TableScene:
         return None
 
     def _buttons(self) -> list[Button]:
-        """Botões de ação no canto inferior direito (posição padrão de jogos de cartas)."""
+        """
+        Botões de ação:
+            - "Pedir o fim!" fica isolado no canto inferior ESQUERDO (evita clique acidental).
+            - Demais botões ("Encerrar turno", "Passar reação", etc.) ficam no canto inferior DIREITO.
+        """
         if self.ctrl.phase is Phase.GAME_OVER:
             specs = [("new_game", "Nova partida"), ("menu", "Menu")]
         else:
             specs = self.ctrl.available_buttons()
-        x = theme.WIDTH - 235
-        return [Button(bid, label, pygame.Rect(x, theme.HEIGHT - 64 - i * 54, 215, 44))
-                for i, (bid, label) in enumerate(specs)]
+        buttons: list[Button] = []
+        right_idx = 0
+        for bid, label in specs:
+            if bid == "call_end":
+                buttons.append(Button(bid, label, pygame.Rect(24, theme.HEIGHT - 64, 215, 44)))
+            else:
+                x = theme.WIDTH - 235
+                buttons.append(Button(bid, label, pygame.Rect(x, theme.HEIGHT - 64 - right_idx * 54, 215, 44)))
+                right_idx += 1
+        return buttons
+
+    def _confirm_end_buttons(self) -> list[Button]:
+        cx, cy = theme.WIDTH // 2, theme.HEIGHT // 2
+        return [
+            Button("confirm_end", "Confirmar pedido", pygame.Rect(cx - 215, cy + 55, 200, 44)),
+            Button("cancel_end", "Cancelar", pygame.Rect(cx + 15, cy + 55, 200, 44)),
+        ]
 
     def _pause_buttons(self) -> list[Button]:
         cx, cy = theme.WIDTH // 2, theme.HEIGHT // 2
@@ -117,6 +150,8 @@ class TableScene:
     def _press(self, button_id: str) -> None:
         if button_id == "menu":
             self._go_to_menu()
+        elif button_id == "call_end":
+            self.confirm_end = True
         elif button_id == "new_game":
             # Nova partida com a regra de continuidade e o próximo jogador começando.
             n = self.num_bots + 1
@@ -125,6 +160,11 @@ class TableScene:
                                         first_player=(self.first_player + 1) % n)
         else:
             self.ctrl.press_button(button_id)
+
+    def _press_confirm_end(self, button_id: str) -> None:
+        self.confirm_end = False
+        if button_id == "confirm_end":
+            self.ctrl.press_button("call_end")
 
     def _press_pause(self, button_id: str) -> None:
         if button_id == "resume":
@@ -142,7 +182,7 @@ class TableScene:
         self.app.scene = MenuScene(self.app, self.num_bots, self.hand_size)
 
     def update(self, dt: float) -> None:
-        if not self.paused:
+        if not self.paused and not self.confirm_end:
             self.ctrl.update(dt)
 
     # ======================================================================
@@ -159,7 +199,8 @@ class TableScene:
         self._draw_drawn_card(screen)
         self._draw_texts(screen)
 
-        mouse = self.app.mouse_pos() if not self.paused else (-1, -1)
+        blocked = self.paused or self.confirm_end
+        mouse = self.app.mouse_pos() if not blocked else (-1, -1)
         self.pause_btn.draw(screen, self.app.fonts, mouse)
         for b in self._buttons():
             b.draw(screen, self.app.fonts, mouse)
@@ -168,6 +209,8 @@ class TableScene:
             self._draw_dev_overlay(screen, mouse)
         if self.ctrl.phase is Phase.GAME_OVER:
             self._draw_result(screen)
+        if self.confirm_end:
+            self._draw_confirm_end_overlay(screen)
         if self.paused:
             self._draw_pause_overlay(screen)
 
@@ -217,6 +260,9 @@ class TableScene:
 
         for slot, rect in enumerate(rects):
             card = player.hand[slot]
+            if card is None:
+                draw_empty_slot(screen, rect)
+                continue
             visible = card if dev_reveal else ctrl.visible_card(player.id, slot)
             if visible:
                 draw_card_face(screen, rect, visible, f)
@@ -324,6 +370,30 @@ class TableScene:
         for i, line in enumerate(lines):
             draw_text(screen, line, f.normal, theme.WHITE,
                       midtop=(box.centerx, box.y + 56 + i * 30))
+
+    def _draw_confirm_end_overlay(self, screen) -> None:
+        """Confirmação ao clicar em Pedir o fim! para evitar clique acidental."""
+        f = self.app.fonts
+        dim = pygame.Surface((theme.WIDTH, theme.HEIGHT), pygame.SRCALPHA)
+        dim.fill((0, 0, 0, 160))
+        screen.blit(dim, (0, 0))
+
+        box = pygame.Rect(0, 0, 560, 250)
+        box.center = (theme.WIDTH // 2, theme.HEIGHT // 2)
+        pygame.draw.rect(screen, theme.PANEL, box, border_radius=12)
+        pygame.draw.rect(screen, theme.GOLD, box, 2, border_radius=12)
+
+        draw_text(screen, "PEDIR O FIM DA PARTIDA?", f.big, theme.GOLD, midtop=(box.centerx, box.y + 18))
+        draw_text(screen, "Todos os outros jogadores terão mais 1 último turno.",
+                  f.normal, theme.WHITE, midtop=(box.centerx, box.y + 68))
+        draw_text(screen, "RISCO: você só vence com a menor pontuação ISOLADA.",
+                  f.bold, theme.TIMER_LOW, midtop=(box.centerx, box.y + 102))
+        draw_text(screen, "Se empatar na menor ou tiver mais pontos, você perde!",
+                  f.small, theme.GRAY, midtop=(box.centerx, box.y + 132))
+
+        mouse = self.app.mouse_pos()
+        for b in self._confirm_end_buttons():
+            b.draw(screen, f, mouse)
 
     def _draw_pause_overlay(self, screen) -> None:
         """Diálogo de Pausa / Recuar: pergunta se quer continuar, ver regras, voltar ao menu ou sair."""

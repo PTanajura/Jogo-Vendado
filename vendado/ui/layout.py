@@ -46,8 +46,13 @@ class TableLayout:
         opponents = self.n - 1
         angle = math.pi - rel / (opponents + 1) * math.pi
         cx, cy = self.center
-        rx, ry = self.w / 2 - 170, self.h / 2 - 115
+        rx, ry = self.w / 2 - 135, self.h / 2 - 115
         return (int(cx + rx * math.cos(angle)), int(cy - ry * math.sin(angle)))
+
+    def card_gap(self, pid: int) -> int:
+        if self.relative(pid) != 0 and self.n >= 5:
+            return theme.CARD_GAP_SMALL
+        return theme.CARD_GAP
 
     # ---------------------------------------------------------------- cartas
     @staticmethod
@@ -60,13 +65,14 @@ class TableLayout:
     def slot_rects(self, pid: int, hand_len: int) -> list[pygame.Rect]:
         """Retângulo de cada posição da mão (inclusive as vazias)."""
         cw, ch = self.card_size(pid)
-        gap = theme.CARD_GAP
+        gap = self.card_gap(pid)
         cols, rows = self.grid_shape(hand_len)
         grid_w = cols * cw + (cols - 1) * gap
         grid_h = rows * ch + (rows - 1) * gap
         cx, cy = self.seat_center(pid)
         left = cx - grid_w // 2
         top = cy - grid_h // 2
+        left = max(16, min(left, self.w - grid_w - 16))  # nunca sai da tela lateralmente
         top = max(38, min(top, self.h - grid_h - 36))  # nunca sai da tela e deixa espaço pro nome
         return [
             pygame.Rect(left + (i % cols) * (cw + gap), top + (i // cols) * (ch + gap), cw, ch)

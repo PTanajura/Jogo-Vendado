@@ -36,7 +36,7 @@ python -m pytest      # roda os testes automatizados
 | Roubo certo | Clique na carta sua que será entregue |
 | J (Espiar) | Clique em qualquer carta |
 | Q (Trocar) | Clique em duas cartas quaisquer |
-| Fim do turno | Botões **Encerrar turno** ou **Pedir o fim!** |
+| Fim do turno | **Encerrar turno** (ou `Espaço`) à direita • **Pedir o fim!** à esquerda (com confirmação) |
 | A qualquer momento | **ESC** abre a pausa (continuar, regras, menu ou sair) • **F3** ativa o Modo Desenvolvedor |
 
 ## Branches
@@ -71,9 +71,10 @@ vendado/
     ├── controller.py  # liga motor + tempo + bots + cliques (sem Pygame)
     ├── layout.py      # posições na tela
     ├── render.py      # desenho de cartas, textos e botões
-    ├── menu_scene.py  # tela de menu
+    ├── menu_scene.py  # tela inicial (Jogar, Regras, Configurações, Sair)
+    ├── setup_scene.py # escolha da quantidade de bots e cartas
     ├── rules_scene.py # tela de regras em abas
-    ├── settings_scene.py # tela de configurações
+    ├── settings_scene.py # tela de configurações (inclui auto-reajuste das mãos)
     ├── table_scene.py # tela da mesa (inclui pausa e modo dev)
     ├── messages.py    # textos do histórico e do resultado
     └── theme.py       # cores e tamanhos
