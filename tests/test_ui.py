@@ -127,10 +127,17 @@ def test_menu_abre_setup_antes_da_mesa(app):
     from vendado.ui.table_scene import TableScene
 
     play_btn = next(b for b in app.scene.buttons if b.id == "play")
+    assert len({b.rect.height for b in app.scene.buttons}) == 1  # altura padronizada
     app.scene.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=play_btn.rect.center))
     assert isinstance(app.scene, SetupScene)
 
+    diff_btn = next(b for b in app.scene.buttons if b.id == "diff")
+    app.scene.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=diff_btn.rect.center))
+    assert app.settings.difficulty == "dificil"
+
     start_btn = next(b for b in app.scene.buttons if b.id == "start")
+    back_btn = next(b for b in app.scene.buttons if b.id == "back")
+    assert start_btn.rect.height == back_btn.rect.height
     app.scene.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=start_btn.rect.center))
     assert isinstance(app.scene, TableScene)
 

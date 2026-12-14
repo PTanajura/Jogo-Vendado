@@ -1,6 +1,6 @@
 """
 Tela de preparação da partida: aberta ao clicar em "Jogar" no Menu.
-Aqui o jogador escolhe a quantidade de bots e de cartas na mão.
+Aqui o jogador escolhe bots, cartas na mão, janela de reação, velocidade e dificuldade.
 """
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from __future__ import annotations
 import pygame
 
 from vendado import config
+from vendado.settings import BOT_SPEED_LABELS, DIFFICULTY_LABELS, save_settings
 from vendado.ui import theme
 from vendado.ui.render import Button, draw_text
 
@@ -24,12 +25,15 @@ class SetupScene:
         self.hand_size = hand_size
         cx = theme.WIDTH // 2
         self.buttons = [
-            Button("bots-", "-", pygame.Rect(cx + 60, 230, 44, 44)),
-            Button("bots+", "+", pygame.Rect(cx + 170, 230, 44, 44)),
-            Button("hand-", "-", pygame.Rect(cx + 60, 310, 44, 44)),
-            Button("hand+", "+", pygame.Rect(cx + 170, 310, 44, 44)),
-            Button("start", "Iniciar partida", pygame.Rect(cx - 125, 435, 250, 52)),
-            Button("back", "Voltar (ESC)", pygame.Rect(cx - 125, 505, 250, 44)),
+            Button("bots-", "-", pygame.Rect(cx + 60, 170, 44, 42)),
+            Button("bots+", "+", pygame.Rect(cx + 170, 170, 44, 42)),
+            Button("hand-", "-", pygame.Rect(cx + 60, 230, 44, 42)),
+            Button("hand+", "+", pygame.Rect(cx + 170, 230, 44, 42)),
+            Button("reaction", "Alterar", pygame.Rect(cx + 130, 290, 130, 42)),
+            Button("speed", "Alterar", pygame.Rect(cx + 130, 350, 130, 42)),
+            Button("diff", "Alterar", pygame.Rect(cx + 130, 410, 130, 42)),
+            Button("start", "Iniciar partida", pygame.Rect(cx - 125, 515, 250, 46)),
+            Button("back", "Voltar (ESC)", pygame.Rect(cx - 125, 575, 250, 46)),
         ]
 
     def handle(self, event) -> None:
@@ -47,6 +51,7 @@ class SetupScene:
                     return
 
     def _press(self, button_id: str) -> None:
+        s = self.app.settings
         if button_id == "bots-":
             self.num_bots = max(1, self.num_bots - 1)
         elif button_id == "bots+":
@@ -55,17 +60,25 @@ class SetupScene:
             self.hand_size = max(config.MIN_HAND_SIZE, self.hand_size - 1)
         elif button_id == "hand+":
             self.hand_size = min(MAX_HAND_SIZE, self.hand_size + 1)
+        elif button_id == "reaction":
+            s.cycle_reaction()
+        elif button_id == "speed":
+            s.cycle_bot_speed()
+        elif button_id == "diff":
+            s.cycle_difficulty()
         elif button_id == "start":
             self._start()
         elif button_id == "back":
             self._back()
 
     def _back(self) -> None:
+        save_settings(self.app.settings)
         self.return_scene.num_bots = self.num_bots
         self.return_scene.hand_size = self.hand_size
         self.app.scene = self.return_scene
 
     def _start(self) -> None:
+        save_settings(self.app.settings)
         from vendado.ui.table_scene import TableScene
         self.app.scene = TableScene(self.app, self.num_bots, self.hand_size)
 
@@ -73,21 +86,30 @@ class SetupScene:
         pass
 
     def draw(self, screen) -> None:
-        f = self.app.fonts
+        f, s = self.app.fonts, self.app.settings
         screen.fill(theme.FELT_DARK)
         cx = theme.WIDTH // 2
-        draw_text(screen, "CONFIGURAR PARTIDA", f.big, theme.GOLD, center=(cx, 110))
-        draw_text(screen, "Escolha o tamanho da mesa", f.normal, theme.WHITE, center=(cx, 155))
+        draw_text(screen, "CONFIGURAR PARTIDA", f.big, theme.GOLD, center=(cx, 75))
+        draw_text(screen, "Escolha o tamanho da mesa e os bots", f.normal, theme.WHITE, center=(cx, 118))
 
-        draw_text(screen, "Oponentes (bots):", f.bold, theme.WHITE, midright=(cx + 40, 252))
-        draw_text(screen, str(self.num_bots), f.big, theme.GOLD, center=(cx + 137, 252))
-        draw_text(screen, "Cartas na mão:", f.bold, theme.WHITE, midright=(cx + 40, 332))
-        draw_text(screen, str(self.hand_size), f.big, theme.GOLD, center=(cx + 137, 332))
+        draw_text(screen, "Oponentes (bots):", f.bold, theme.WHITE, midright=(cx + 40, 191))
+        draw_text(screen, str(self.num_bots), f.big, theme.GOLD, center=(cx + 137, 191))
+        draw_text(screen, "Cartas na mão:", f.bold, theme.WHITE, midright=(cx + 40, 251))
+        draw_text(screen, str(self.hand_size), f.big, theme.GOLD, center=(cx + 137, 251))
+
+        speed_txt = BOT_SPEED_LABELS.get(s.bot_speed, s.bot_speed)
+        diff_txt = DIFFICULTY_LABELS.get(s.difficulty, s.difficulty)
+        draw_text(screen, "Janela de reação:", f.bold, theme.WHITE, midright=(cx - 35, 311))
+        draw_text(screen, f"{s.reaction_seconds:.0f} s", f.big, theme.GOLD, center=(cx + 45, 311))
+        draw_text(screen, "Velocidade dos bots:", f.bold, theme.WHITE, midright=(cx - 35, 371))
+        draw_text(screen, speed_txt, f.big, theme.GOLD, center=(cx + 45, 371))
+        draw_text(screen, "Dificuldade:", f.bold, theme.WHITE, midright=(cx - 35, 431))
+        draw_text(screen, diff_txt, f.big, theme.GOLD, center=(cx + 45, 431))
 
         decks = config.recommended_decks(self.num_bots + 1, self.hand_size)
-        compact = "Sim" if self.app.settings.auto_compact else "Não"
-        draw_text(screen, f"Baralhos: {decks}  |  Auto-reajuste: {compact}  |  Dificuldade: Médio (em breve)",
-                  f.small, theme.GRAY, center=(cx, 390))
+        compact = "Sim" if s.auto_compact else "Não"
+        draw_text(screen, f"Baralhos: {decks}  |  Auto-reajuste: {compact}",
+                  f.small, theme.GRAY, center=(cx, 480))
 
         mouse = self.app.mouse_pos()
         for b in self.buttons:

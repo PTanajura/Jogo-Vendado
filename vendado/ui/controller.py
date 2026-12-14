@@ -28,12 +28,12 @@ BOT_NAMES = ["Ana", "Beto", "Caio", "Duda", "Edu", "Fábio", "Gabi", "Léo", "Ni
 
 # Tempos (em segundos) para a partida ficar acompanhável.
 BOT_SPEED_PRESETS: dict[str, tuple[float, tuple[float, float]]] = {
-    "lento": (1.8, (1.8, 4.2)),
-    "normal": (1.2, (1.2, 3.6)),
-    "rapido": (0.6, (0.6, 1.8)),
+    "lento": (2.6, (2.2, 4.5)),
+    "normal": (1.8, (1.8, 4.2)),
+    "rapido": (1.2, (1.2, 3.6)),
 }
-BOT_THINK_SECONDS = 1.2             # padrão ("normal")
-BOT_REACTION_RANGE = (1.2, 3.6)     # padrão ("normal")
+BOT_THINK_SECONDS = 1.8             # padrão ("normal")
+BOT_REACTION_RANGE = (1.8, 4.2)     # padrão ("normal")
 REVEAL_SECONDS = 2.5                # quanto tempo uma carta espiada fica visível
 FAILED_REVEAL_SECONDS = 2.5         # carta revelada num erro de interceptação/roubo
 HIGHLIGHT_SECONDS = 1.2             # destaque visual de posições que mudaram
@@ -59,10 +59,12 @@ class GameController:
         first_player: int = 0,
         reaction_seconds: float = config.REACTION_WINDOW_SECONDS,
         bot_speed: str = "normal",
-        auto_compact: bool = True,
+        difficulty: str = "medio",
+        auto_compact: bool = False,
     ) -> None:
         self.rng = random.Random(seed)
         self.reaction_seconds = reaction_seconds
+        self.difficulty = difficulty
         think, react_range = BOT_SPEED_PRESETS.get(bot_speed, BOT_SPEED_PRESETS["normal"])
         self.bot_think_seconds = think
         self.bot_reaction_range = react_range

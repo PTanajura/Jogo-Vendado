@@ -31,7 +31,7 @@ class TableScene:
             num_bots, hand_size, seed=seed,
             previous_result=previous_result, first_player=first_player,
             reaction_seconds=s.reaction_seconds, bot_speed=s.bot_speed,
-            auto_compact=s.auto_compact,
+            difficulty=s.difficulty, auto_compact=s.auto_compact,
         )
         self.layout = TableLayout(theme.WIDTH, theme.HEIGHT, num_bots + 1, HUMAN_ID)
         self.paused = False
