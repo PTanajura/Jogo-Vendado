@@ -21,22 +21,23 @@ from vendado.engine.errors import RuleError
 class Player:
     id: int                 # posição do jogador na mesa (0, 1, 2, ...)
     name: str
-    hand: list[Card] = field(default_factory=list)
+    hand: list[Card | None] = field(default_factory=list)
+    auto_compact: bool = True  # True: junta cartas ao remover; False: mantém "buracos" (None)
 
     # ---------------------------------------------------------------- consultas
     @property
     def cards(self) -> list[Card]:
-        """Todas as cartas da mão, em ordem."""
-        return list(self.hand)
+        """Somente as cartas existentes (ignora posições vazias quando houver)."""
+        return [c for c in self.hand if c is not None]
 
     @property
     def filled_slots(self) -> list[int]:
-        """Índices das posições da mão."""
-        return list(range(len(self.hand)))
+        """Índices das posições que têm carta."""
+        return [i for i, c in enumerate(self.hand) if c is not None]
 
     @property
     def card_count(self) -> int:
-        return len(self.hand)
+        return len(self.cards)
 
     @property
     def is_out(self) -> bool:
@@ -46,19 +47,25 @@ class Player:
     @property
     def score(self) -> int:
         """Soma dos pontos das cartas na mão."""
-        return sum(c.points for c in self.hand)
+        return sum(c.points for c in self.cards)
 
     def card_at(self, slot: int) -> Card:
         """Retorna a carta de uma posição, validando se ela existe."""
         if not 0 <= slot < len(self.hand):
             raise RuleError(f"{self.name} não tem a posição {slot}.")
-        return self.hand[slot]
+        card = self.hand[slot]
+        if card is None:
+            raise RuleError(f"A posição {slot} de {self.name} está vazia.")
+        return card
 
     # ------------------------------------------------------------- alterações
     def remove(self, slot: int) -> Card:
-        """Tira a carta da posição e junta as demais (sem deixar buraco)."""
-        self.card_at(slot)
-        return self.hand.pop(slot)
+        """Tira a carta da posição. Se auto_compact, junta as demais; senão, deixa None."""
+        card = self.card_at(slot)
+        if self.auto_compact:
+            return self.hand.pop(slot)
+        self.hand[slot] = None
+        return card
 
     def replace(self, slot: int, new_card: Card) -> Card:
         """Troca a carta da posição por outra e devolve a antiga."""
@@ -67,9 +74,14 @@ class Player:
         return old
 
     def place(self, slot: int, card: Card) -> None:
-        """Insere uma carta na posição informada (usado no Roubo)."""
-        pos = max(0, min(slot, len(self.hand)))
-        self.hand.insert(pos, card)
+        """Coloca uma carta na posição informada (usado no Roubo)."""
+        if self.auto_compact:
+            pos = max(0, min(slot, len(self.hand)))
+            self.hand.insert(pos, card)
+            return
+        if not 0 <= slot < len(self.hand) or self.hand[slot] is not None:
+            raise RuleError(f"A posição {slot} de {self.name} não está livre.")
+        self.hand[slot] = card
 
     def add(self, card: Card) -> int:
         """Adiciona carta numa nova posição no fim da mão. Retorna o índice."""

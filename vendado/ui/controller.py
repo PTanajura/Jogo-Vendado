@@ -59,6 +59,7 @@ class GameController:
         first_player: int = 0,
         reaction_seconds: float = config.REACTION_WINDOW_SECONDS,
         bot_speed: str = "normal",
+        auto_compact: bool = True,
     ) -> None:
         self.rng = random.Random(seed)
         self.reaction_seconds = reaction_seconds
@@ -67,7 +68,8 @@ class GameController:
         self.bot_reaction_range = react_range
         self.names = ["Você"] + self.rng.sample(BOT_NAMES, num_bots)
         self.game = Game(self.names, hand_size=hand_size, seed=seed,
-                         first_player=first_player, previous_result=previous_result)
+                         first_player=first_player, previous_result=previous_result,
+                         auto_compact=auto_compact)
         self.bots: dict[int, Bot] = {
             pid: SimpleBot(pid, random.Random(self.rng.random()))
             for pid in range(1, num_bots + 1)
@@ -184,7 +186,7 @@ class GameController:
                 return "Q: clique na 1ª carta que deseja trocar"
             return "Q: agora clique na 2ª carta"
         if g.phase is Phase.END_OF_TURN:
-            return "Encerre o turno ou peça o fim da partida" if self.human_turn \
+            return "Espaço / botão: encerrar turno — ou peça o fim à esquerda" if self.human_turn \
                 else f"{current} está terminando o turno..."
         return "Fim de jogo!"
 
@@ -328,10 +330,11 @@ class GameController:
         elif t is EventType.CONTINUITY_PEEK:
             self._reveal(d["owner"], d["slot"], d["card"], REVEAL_SECONDS + 1)
         elif t is EventType.CARD_DISCARDED:
-            if d["source"] == "intercept":
-                self._shift_visuals(d["player"], d["slot"], -1)
-            elif d["source"] == "steal":
-                self._shift_visuals(d["target"], d["slot"], -1)
+            if d.get("compact", True):
+                if d["source"] == "intercept":
+                    self._shift_visuals(d["player"], d["slot"], -1)
+                elif d["source"] == "steal":
+                    self._shift_visuals(d["target"], d["slot"], -1)
         elif t in (EventType.HAND_SWAPPED, EventType.PENALTY):
             self.highlights[(d["player"], d["slot"])] = until
         elif t is EventType.PEEK_USED:
@@ -340,8 +343,9 @@ class GameController:
             self.highlights[tuple(d["a"])] = until
             self.highlights[tuple(d["b"])] = until
         elif t is EventType.CARD_GIVEN:
-            self._shift_visuals(d["player"], d["from_slot"], -1)
-            self._shift_visuals(d["target"], d["to_slot"], +1)
+            if d.get("compact", True):
+                self._shift_visuals(d["player"], d["from_slot"], -1)
+                self._shift_visuals(d["target"], d["to_slot"], +1)
             self.highlights[(d["target"], d["to_slot"])] = until
 
     # ---------------------------------------------------------------- bots

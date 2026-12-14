@@ -24,9 +24,9 @@ class Fonts:
         self.bold = pygame.font.SysFont(name, 20, bold=True)
         self.small = pygame.font.SysFont(name, 16)
         self.card_large = pygame.font.SysFont(name, 24, bold=True)
-        self.card_small = pygame.font.SysFont(name, 17, bold=True)
+        self.card_small = pygame.font.SysFont(name, 15, bold=True)
         self.suit_large = pygame.font.SysFont(name, 40)
-        self.suit_small = pygame.font.SysFont(name, 28)
+        self.suit_small = pygame.font.SysFont(name, 22)
 
 
 def draw_text(surface, text, font, color, **pos) -> pygame.Rect:
@@ -49,9 +49,9 @@ def draw_card_face(surface, rect: pygame.Rect, card: Card, fonts: Fonts) -> None
     large = rect.w >= 70
     rank_font = fonts.card_large if large else fonts.card_small
     suit_font = fonts.suit_large if large else fonts.suit_small
-    draw_text(surface, card.rank.value, rank_font, color, topleft=(rect.x + 5, rect.y + 2))
+    draw_text(surface, card.rank.value, rank_font, color, topleft=(rect.x + 4, rect.y + 2))
     draw_text(surface, card.suit.value, suit_font, color,
-              center=(rect.centerx, rect.centery + 6))
+              center=(rect.centerx, rect.centery + (6 if large else 7)))
 
 
 def draw_card_back(surface, rect: pygame.Rect) -> None:

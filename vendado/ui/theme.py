@@ -29,9 +29,10 @@ TIMER_LOW = (230, 80, 60)
 
 # --- Cartas ---------------------------------------------------------------
 HUMAN_CARD = (76, 108)         # (largura, altura) das suas cartas e da mesa
-OPPONENT_CARD = (54, 77)       # cartas dos oponentes (menores)
-OPPONENT_CARD_SMALL = (46, 66) # oponentes em mesas cheias (5+ jogadores)
-CARD_GAP = 8
+OPPONENT_CARD = (52, 74)       # cartas dos oponentes (menores)
+OPPONENT_CARD_SMALL = (38, 55) # oponentes em mesas cheias (5+ jogadores)
+CARD_GAP = 7
+CARD_GAP_SMALL = 5
 CARD_RADIUS = 7
 
 # Fonte: tenta na ordem; todas têm os símbolos ♠ ♥ ♦ ♣.
