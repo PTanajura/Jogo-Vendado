@@ -64,6 +64,7 @@ class Game:
         seed: int | None = None,
         first_player: int = 0,
         previous_result: MatchResult | None = None,
+        auto_compact: bool = True,
     ) -> None:
         # ---- Validações de configuração
         if not config.MIN_PLAYERS <= len(player_names) <= config.MAX_PLAYERS:
@@ -76,9 +77,10 @@ class Game:
         # Gerador aleatório próprio: com a mesma seed, a partida é idêntica (útil em testes).
         self.rng = random.Random(seed)
         self.hand_size = hand_size
+        self.auto_compact = auto_compact
         self.num_decks = num_decks or config.recommended_decks(len(player_names), hand_size)
 
-        self.players = [Player(i, name) for i, name in enumerate(player_names)]
+        self.players = [Player(i, name, auto_compact=auto_compact) for i, name in enumerate(player_names)]
         self.draw_pile: list[Card] = shuffled_deck(self.num_decks, self.rng)  # Monte de Compras
         self.discard_pile: list[Card] = []                                    # Pilha de Descarte
 
@@ -230,20 +232,22 @@ class Game:
         if not slots or len(set(slots)) != len(slots):
             raise RuleError("Informe posições diferentes para interceptar.")
         # Valida TODAS as posições antes de mexer em qualquer carta.
-        cards = [player.card_at(s) for s in slots]
+        indexed = [(i, s, player.card_at(s)) for i, s in enumerate(slots)]
         target_rank = self.top_card.rank  # o topo nunca muda de rank numa interceptação
 
-        results = []
-        for slot, card in zip(slots, cards):
+        # Processa da maior posição para a menor, para que remoções não desloquem
+        # os índices das posições anteriores na mesma chamada.
+        results = [False] * len(slots)
+        for orig_idx, slot, card in sorted(indexed, key=lambda item: item[1], reverse=True):
             if card.rank is target_rank:
                 player.remove(slot)
                 self._put_on_discard(card, player_id, source="intercept", slot=slot)
-                results.append(True)
+                results[orig_idx] = True
             else:
                 # Erro: a carta foi revelada a todos e volta para a mesma posição.
                 self._emit(EventType.INTERCEPT_FAILED, player=player_id, slot=slot, card=card)
                 self._give_penalty(player_id)
-                results.append(False)
+                results[orig_idx] = False
 
         self._check_empty_hand(player_id)
         return results
@@ -287,7 +291,7 @@ class Game:
         self.players[target_id].place(empty_slot, card)
         self.pending_give = None
         self._emit(EventType.CARD_GIVEN, player=thief_id, from_slot=slot,
-                   target=target_id, to_slot=empty_slot)
+                   target=target_id, to_slot=empty_slot, compact=self.auto_compact)
         # A carta roubada caiu na mesa: reabre a janela para novas reações.
         self.phase = Phase.REACTION
         self.reaction_serial += 1
@@ -377,15 +381,19 @@ class Game:
         if card.has_ability:
             # Habilidades acumulam na ordem exata em que as cartas caíram na mesa.
             self.ability_queue.append(PendingAbility(by, card.rank))
-        self._emit(EventType.CARD_DISCARDED, player=by, card=card, source=source, **extra)
+        self._emit(EventType.CARD_DISCARDED, player=by, card=card, source=source,
+                   compact=self.auto_compact, **extra)
         self.phase = Phase.REACTION
         self.reaction_serial += 1
 
     def _take_from_draw_pile(self) -> Card | None:
-        """Compra do monte; se ele acabou, reembaralha o descarte (menos o topo)."""
+        """Compra do monte; reembaralha o descarte (menos o topo) assim que esvaziar."""
         if not self.draw_pile:
             self._reshuffle_discard()
-        return self.draw_pile.pop() if self.draw_pile else None
+        card = self.draw_pile.pop() if self.draw_pile else None
+        if not self.draw_pile:
+            self._reshuffle_discard()
+        return card
 
     def _reshuffle_discard(self) -> None:
         if len(self.discard_pile) <= 1:

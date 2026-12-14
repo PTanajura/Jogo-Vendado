@@ -2,11 +2,11 @@
 Jogador e sua MÃO.
 
 Como a mão funciona no código:
-    A mão é uma lista de "posições" (slots). Cada posição guarda uma Card ou None.
-    - None significa posição VAZIA (a carta saiu por Interceptação/Roubo).
-    - As posições NUNCA são reordenadas. Isso respeita a regra de "posição estática"
-      e é fundamental para a memória: "a carta da posição 2 do Bot B é um 7".
-    - Cartas de penalidade entram numa NOVA posição no final da mão.
+    A mão é uma lista de cartas (Card).
+    - Quando uma carta sai por Interceptação, as seguintes deslizam para a esquerda
+      (sem deixar "buracos" vazios), mantendo a ordem original.
+    - No Roubo, a carta entregue pelo ladrão entra na posição da carta roubada.
+    - Cartas de penalidade entram numa nova posição no final da mão.
 """
 
 from __future__ import annotations
@@ -22,11 +22,12 @@ class Player:
     id: int                 # posição do jogador na mesa (0, 1, 2, ...)
     name: str
     hand: list[Card | None] = field(default_factory=list)
+    auto_compact: bool = True  # True: junta cartas ao remover; False: mantém "buracos" (None)
 
     # ---------------------------------------------------------------- consultas
     @property
     def cards(self) -> list[Card]:
-        """Somente as cartas existentes (ignora posições vazias)."""
+        """Somente as cartas existentes (ignora posições vazias quando houver)."""
         return [c for c in self.hand if c is not None]
 
     @property
@@ -59,8 +60,10 @@ class Player:
 
     # ------------------------------------------------------------- alterações
     def remove(self, slot: int) -> Card:
-        """Tira a carta da posição, deixando-a vazia."""
+        """Tira a carta da posição. Se auto_compact, junta as demais; senão, deixa None."""
         card = self.card_at(slot)
+        if self.auto_compact:
+            return self.hand.pop(slot)
         self.hand[slot] = None
         return card
 
@@ -71,7 +74,11 @@ class Player:
         return old
 
     def place(self, slot: int, card: Card) -> None:
-        """Coloca uma carta numa posição VAZIA (usado no Roubo)."""
+        """Coloca uma carta na posição informada (usado no Roubo)."""
+        if self.auto_compact:
+            pos = max(0, min(slot, len(self.hand)))
+            self.hand.insert(pos, card)
+            return
         if not 0 <= slot < len(self.hand) or self.hand[slot] is not None:
             raise RuleError(f"A posição {slot} de {self.name} não está livre.")
         self.hand[slot] = card

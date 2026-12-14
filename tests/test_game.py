@@ -80,9 +80,21 @@ def test_interceptacao_certa_com_varias_cartas(game3):
     serial = game3.reaction_serial
     assert game3.intercept(1, [0, 2]) == [True, True]
     assert game3.players[1].card_count == 2
-    assert game3.players[1].hand[0] is None          # posição fica vazia
+    assert [str(c) for c in game3.players[1].hand] == ["2♣", "9♦"]  # sem buracos
     assert game3.top_card.rank is Rank.SEVEN
     assert game3.reaction_serial > serial            # janela reiniciada
+
+
+def test_interceptacao_sem_auto_reajuste_mantem_buraco():
+    g = Game(["A", "B"], seed=1, auto_compact=False)
+    for p in g.players:
+        g.initial_peek(p.id, 0)
+    g.players[1].hand = hand("7H", "2C", "7S", "9D")
+    _discard(g, 0, card("7D"))
+    assert g.intercept(1, [0, 2]) == [True, True]
+    assert g.players[1].hand[0] is None
+    assert g.players[1].hand[2] is None
+    assert str(g.players[1].hand[1]) == "2♣"
 
 
 def test_interceptacao_errada_gera_penalidade(game3):
@@ -218,6 +230,16 @@ def test_monte_vazio_reembaralha_mantendo_topo(game3):
     game3.draw(0)
     assert game3.discard_pile == [top]
     assert len(game3.draw_pile) == 1         # 3 cartas - topo - 1 comprada
+
+
+def test_monte_reembaralha_imediatamente_ao_comprar_ultima_carta(game3):
+    game3.discard_pile = hand("2H", "3H", "4H")
+    top = game3.discard_pile[-1]
+    game3.draw_pile = hand("5S")
+    drawn = game3.draw(0)
+    assert str(drawn) == "5♠"
+    assert game3.discard_pile == [top]
+    assert len(game3.draw_pile) == 2         # reembaralhou logo após esvaziar
 
 
 # ---------------------------------------------------------------- teste de estresse
