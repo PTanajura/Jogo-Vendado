@@ -106,6 +106,21 @@ def test_memoria_acompanha_deslocamento_apos_interceptacao():
     assert (1, 1) not in mem.known
 
 
+def test_memoria_sem_auto_reajuste_nao_desloca():
+    g = Game(["A", "B"], seed=1, auto_compact=False)
+    for p in g.players:
+        g.initial_peek(p.id, 0)
+    g.players[1].hand = hand("7H", "9C", "3S", "4D")
+    mem = BotMemory(1)
+    mem.observe(g)
+    mem.known[(1, 1)] = g.players[1].hand[1]
+    _discard(g, 0, card("7C"))
+    g.intercept(1, [0])
+    mem.observe(g)
+    assert str(mem.known[(1, 1)]) == "9♣"
+    assert (1, 0) not in mem.known
+
+
 def test_bot_usa_q_para_carta_menor_e_j_nos_oponentes():
     g = started_game(2)
     g.players[0].hand = hand("4H", "8C", "9S", "10D")
