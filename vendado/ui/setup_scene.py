@@ -1,6 +1,6 @@
 """
 Tela de preparação da partida: aberta ao clicar em "Jogar" no Menu.
-Aqui o jogador escolhe bots, cartas na mão, velocidade dos bots e dificuldade.
+Aqui o jogador escolhe bots, cartas na mão, janela de reação, velocidade e dificuldade.
 """
 
 from __future__ import annotations
@@ -25,14 +25,15 @@ class SetupScene:
         self.hand_size = hand_size
         cx = theme.WIDTH // 2
         self.buttons = [
-            Button("bots-", "-", pygame.Rect(cx + 60, 195, 44, 44)),
-            Button("bots+", "+", pygame.Rect(cx + 170, 195, 44, 44)),
-            Button("hand-", "-", pygame.Rect(cx + 60, 260, 44, 44)),
-            Button("hand+", "+", pygame.Rect(cx + 170, 260, 44, 44)),
-            Button("speed", "Alterar", pygame.Rect(cx + 130, 325, 130, 42)),
-            Button("diff", "Alterar", pygame.Rect(cx + 130, 390, 130, 42)),
-            Button("start", "Iniciar partida", pygame.Rect(cx - 125, 495, 250, 46)),
-            Button("back", "Voltar (ESC)", pygame.Rect(cx - 125, 555, 250, 46)),
+            Button("bots-", "-", pygame.Rect(cx + 60, 170, 44, 42)),
+            Button("bots+", "+", pygame.Rect(cx + 170, 170, 44, 42)),
+            Button("hand-", "-", pygame.Rect(cx + 60, 230, 44, 42)),
+            Button("hand+", "+", pygame.Rect(cx + 170, 230, 44, 42)),
+            Button("reaction", "Alterar", pygame.Rect(cx + 130, 290, 130, 42)),
+            Button("speed", "Alterar", pygame.Rect(cx + 130, 350, 130, 42)),
+            Button("diff", "Alterar", pygame.Rect(cx + 130, 410, 130, 42)),
+            Button("start", "Iniciar partida", pygame.Rect(cx - 125, 515, 250, 46)),
+            Button("back", "Voltar (ESC)", pygame.Rect(cx - 125, 575, 250, 46)),
         ]
 
     def handle(self, event) -> None:
@@ -59,6 +60,8 @@ class SetupScene:
             self.hand_size = max(config.MIN_HAND_SIZE, self.hand_size - 1)
         elif button_id == "hand+":
             self.hand_size = min(MAX_HAND_SIZE, self.hand_size + 1)
+        elif button_id == "reaction":
+            s.cycle_reaction()
         elif button_id == "speed":
             s.cycle_bot_speed()
         elif button_id == "diff":
@@ -86,25 +89,27 @@ class SetupScene:
         f, s = self.app.fonts, self.app.settings
         screen.fill(theme.FELT_DARK)
         cx = theme.WIDTH // 2
-        draw_text(screen, "CONFIGURAR PARTIDA", f.big, theme.GOLD, center=(cx, 90))
-        draw_text(screen, "Escolha o tamanho da mesa e os bots", f.normal, theme.WHITE, center=(cx, 135))
+        draw_text(screen, "CONFIGURAR PARTIDA", f.big, theme.GOLD, center=(cx, 75))
+        draw_text(screen, "Escolha o tamanho da mesa e os bots", f.normal, theme.WHITE, center=(cx, 118))
 
-        draw_text(screen, "Oponentes (bots):", f.bold, theme.WHITE, midright=(cx + 40, 217))
-        draw_text(screen, str(self.num_bots), f.big, theme.GOLD, center=(cx + 137, 217))
-        draw_text(screen, "Cartas na mão:", f.bold, theme.WHITE, midright=(cx + 40, 282))
-        draw_text(screen, str(self.hand_size), f.big, theme.GOLD, center=(cx + 137, 282))
+        draw_text(screen, "Oponentes (bots):", f.bold, theme.WHITE, midright=(cx + 40, 191))
+        draw_text(screen, str(self.num_bots), f.big, theme.GOLD, center=(cx + 137, 191))
+        draw_text(screen, "Cartas na mão:", f.bold, theme.WHITE, midright=(cx + 40, 251))
+        draw_text(screen, str(self.hand_size), f.big, theme.GOLD, center=(cx + 137, 251))
 
         speed_txt = BOT_SPEED_LABELS.get(s.bot_speed, s.bot_speed)
         diff_txt = DIFFICULTY_LABELS.get(s.difficulty, s.difficulty)
-        draw_text(screen, "Velocidade dos bots:", f.bold, theme.WHITE, midright=(cx - 35, 346))
-        draw_text(screen, speed_txt, f.big, theme.GOLD, center=(cx + 45, 346))
-        draw_text(screen, "Dificuldade:", f.bold, theme.WHITE, midright=(cx - 35, 411))
-        draw_text(screen, diff_txt, f.big, theme.GOLD, center=(cx + 45, 411))
+        draw_text(screen, "Janela de reação:", f.bold, theme.WHITE, midright=(cx - 35, 311))
+        draw_text(screen, f"{s.reaction_seconds:.0f} s", f.big, theme.GOLD, center=(cx + 45, 311))
+        draw_text(screen, "Velocidade dos bots:", f.bold, theme.WHITE, midright=(cx - 35, 371))
+        draw_text(screen, speed_txt, f.big, theme.GOLD, center=(cx + 45, 371))
+        draw_text(screen, "Dificuldade:", f.bold, theme.WHITE, midright=(cx - 35, 431))
+        draw_text(screen, diff_txt, f.big, theme.GOLD, center=(cx + 45, 431))
 
         decks = config.recommended_decks(self.num_bots + 1, self.hand_size)
         compact = "Sim" if s.auto_compact else "Não"
         draw_text(screen, f"Baralhos: {decks}  |  Auto-reajuste: {compact}",
-                  f.small, theme.GRAY, center=(cx, 460))
+                  f.small, theme.GRAY, center=(cx, 480))
 
         mouse = self.app.mouse_pos()
         for b in self.buttons:
