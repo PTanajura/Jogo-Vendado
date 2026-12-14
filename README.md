@@ -43,10 +43,10 @@ python -m pytest      # roda os testes automatizados
 
 | Branch | Uso |
 |---|---|
-| `main` | versões estáveis |
-| `develop` | integração das novidades |
-| `feature/*` | desenvolvimento de funcionalidades |
-| `tests/*` | testes automatizados de cada funcionalidade |
+| `main` | versão estável do jogo |
+| `develop` | integração e testes das novas funções |
+| `feature/*` | desenvolvimento de funcionalidade (excluída após merge na `develop`) |
+| `tests/*` | testes automatizados da funcionalidade (excluída após merge na `develop`) |
 
 ## Estrutura do projeto
 
