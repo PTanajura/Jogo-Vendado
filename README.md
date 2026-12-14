@@ -81,11 +81,3 @@ vendado/
 tests/                 # testes automatizados (pytest)
 main.py                # ponto de entrada
 ```
-
-## Decisões para a versão digital
-
-- **Janela de reação:** 5 segundos (ajustável nas configurações) após cada carta ir ao descarte. Uma Interceptação ou Roubo certo reinicia a janela.
-- **Monte vazio:** a Pilha de Descarte é reembaralhada, mantendo só a carta do topo.
-- **Baralhos:** 1 a cada 4 jogadores (1–4 → 1, 5–8 → 2, 9–12 → 3). Se a mão for maior que o padrão, entra mais um baralho até que no máximo metade das cartas seja distribuída.
-- **Comparação para Interceptar/Roubar:** pelo valor da carta (A, 2, …, J, Q, K), ignorando cor e naipe. K preto e K vermelho combinam entre si.
-- **Penalidade:** a carta de penalidade entra numa nova posição no fim da mão.
