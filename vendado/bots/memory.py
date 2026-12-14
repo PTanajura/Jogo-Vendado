@@ -93,13 +93,16 @@ class BotMemory:
                 self._forget(pos)                   # outro jogador colocou algo desconhecido
 
         elif t is EventType.CARD_DISCARDED:
-            # Cartas que saíram da mão por Interceptação/Roubo fazem as seguintes recuarem.
+            # Se auto_compact estiver ativo, as cartas seguintes recuam; senão, só esquece.
+            compact = d.get("compact", True)
             if d["source"] == "intercept":
                 self._forget((d["player"], d["slot"]))
-                self._shift_left(d["player"], d["slot"])
+                if compact:
+                    self._shift_left(d["player"], d["slot"])
             elif d["source"] == "steal":
                 self._forget((d["target"], d["slot"]))
-                self._shift_left(d["target"], d["slot"])
+                if compact:
+                    self._shift_left(d["target"], d["slot"])
 
         elif t is EventType.INTERCEPT_FAILED:
             self.known[(d["player"], d["slot"])] = d["card"]   # carta foi revelada
@@ -108,9 +111,11 @@ class BotMemory:
 
         elif t is EventType.CARD_GIVEN:
             # A carta muda de dono: sai da mão do ladrão e entra na posição do alvo.
+            compact = d.get("compact", True)
             card = self._forget((d["player"], d["from_slot"]))
-            self._shift_left(d["player"], d["from_slot"])
-            self._shift_right(d["target"], d["to_slot"])
+            if compact:
+                self._shift_left(d["player"], d["from_slot"])
+                self._shift_right(d["target"], d["to_slot"])
             if card is not None:
                 self.known[(d["target"], d["to_slot"])] = card
 

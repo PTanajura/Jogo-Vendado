@@ -64,6 +64,7 @@ class Game:
         seed: int | None = None,
         first_player: int = 0,
         previous_result: MatchResult | None = None,
+        auto_compact: bool = True,
     ) -> None:
         # ---- Validações de configuração
         if not config.MIN_PLAYERS <= len(player_names) <= config.MAX_PLAYERS:
@@ -76,9 +77,10 @@ class Game:
         # Gerador aleatório próprio: com a mesma seed, a partida é idêntica (útil em testes).
         self.rng = random.Random(seed)
         self.hand_size = hand_size
+        self.auto_compact = auto_compact
         self.num_decks = num_decks or config.recommended_decks(len(player_names), hand_size)
 
-        self.players = [Player(i, name) for i, name in enumerate(player_names)]
+        self.players = [Player(i, name, auto_compact=auto_compact) for i, name in enumerate(player_names)]
         self.draw_pile: list[Card] = shuffled_deck(self.num_decks, self.rng)  # Monte de Compras
         self.discard_pile: list[Card] = []                                    # Pilha de Descarte
 
@@ -289,7 +291,7 @@ class Game:
         self.players[target_id].place(empty_slot, card)
         self.pending_give = None
         self._emit(EventType.CARD_GIVEN, player=thief_id, from_slot=slot,
-                   target=target_id, to_slot=empty_slot)
+                   target=target_id, to_slot=empty_slot, compact=self.auto_compact)
         # A carta roubada caiu na mesa: reabre a janela para novas reações.
         self.phase = Phase.REACTION
         self.reaction_serial += 1
@@ -379,7 +381,8 @@ class Game:
         if card.has_ability:
             # Habilidades acumulam na ordem exata em que as cartas caíram na mesa.
             self.ability_queue.append(PendingAbility(by, card.rank))
-        self._emit(EventType.CARD_DISCARDED, player=by, card=card, source=source, **extra)
+        self._emit(EventType.CARD_DISCARDED, player=by, card=card, source=source,
+                   compact=self.auto_compact, **extra)
         self.phase = Phase.REACTION
         self.reaction_serial += 1
 
