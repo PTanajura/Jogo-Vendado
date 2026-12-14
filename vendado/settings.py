@@ -27,6 +27,7 @@ class UserSettings:
     reaction_seconds: float = 5.0
     bot_speed: str = "normal"
     fullscreen: bool = False
+    auto_compact: bool = True
     dev_mode: bool = False
 
     def cycle_reaction(self, step: int = 1) -> None:
@@ -54,6 +55,7 @@ def load_settings(path: Path = SETTINGS_FILE) -> UserSettings:
             reaction_seconds=reaction,
             bot_speed=speed,
             fullscreen=bool(data.get("fullscreen", False)),
+            auto_compact=bool(data.get("auto_compact", True)),
             dev_mode=bool(data.get("dev_mode", False)),
         )
     except (OSError, ValueError, TypeError):
