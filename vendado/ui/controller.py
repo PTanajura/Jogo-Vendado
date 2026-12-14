@@ -18,7 +18,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from vendado import config
-from vendado.bots import Bot, SimpleBot
+from vendado.bots import Bot, create_bot
 from vendado.engine import Card, EventType, Game, Phase, Rank, RuleError
 from vendado.engine.scoring import MatchResult
 from vendado.ui.messages import describe_event
@@ -73,7 +73,7 @@ class GameController:
                          first_player=first_player, previous_result=previous_result,
                          auto_compact=auto_compact)
         self.bots: dict[int, Bot] = {
-            pid: SimpleBot(pid, random.Random(self.rng.random()))
+            pid: create_bot(difficulty, pid, random.Random(self.rng.random()))
             for pid in range(1, num_bots + 1)
         }
 
