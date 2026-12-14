@@ -59,10 +59,6 @@ class MenuScene:
         draw_text(screen, "VENDADO", f.title, theme.GOLD, center=(cx, 160))
         draw_text(screen, "memória, blefe e reflexo", f.normal, theme.WHITE, center=(cx, 222))
 
-        if self.app.settings.dev_mode:
-            draw_text(screen, "[MODO DEV ATIVO - F3]", f.small, theme.CYAN,
-                      topright=(theme.WIDTH - 16, 12))
-
         mouse = self.app.mouse_pos()
         for b in self.buttons:
             b.draw(screen, f, mouse)

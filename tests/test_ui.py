@@ -113,10 +113,13 @@ def test_telas_regras_config_e_modo_dev(app):
     settings.draw(app.screen)
 
     app.settings.dev_mode = True
+    assert "menu_scene.py" in app.current_file_label()
     table = TableScene(app, 2, 4, seed=1)
+    app.scene = table
+    assert "table_scene.py" in app.current_file_label()
     table.dev_reveal_all = True
     table.update(1 / 30)
-    table.draw(app.screen)
+    app.draw()
 
 
 def test_menu_abre_setup_antes_da_mesa(app):
