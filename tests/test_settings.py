@@ -5,12 +5,16 @@ from vendado.settings import UserSettings, load_settings, save_settings
 
 def test_carrega_padrao_quando_arquivo_nao_existe(tmp_path):
     s = load_settings(tmp_path / "nao_existe.json")
-    assert s == UserSettings(reaction_seconds=5.0, bot_speed="normal", fullscreen=False, dev_mode=False)
+    assert s == UserSettings(
+        reaction_seconds=5.0, bot_speed="normal", fullscreen=False, auto_compact=True, dev_mode=False
+    )
 
 
 def test_salva_e_carrega_preferencias(tmp_path):
     path = tmp_path / "prefs.json"
-    original = UserSettings(reaction_seconds=7.0, bot_speed="lento", fullscreen=True, dev_mode=True)
+    original = UserSettings(
+        reaction_seconds=7.0, bot_speed="lento", fullscreen=True, auto_compact=False, dev_mode=True
+    )
     save_settings(original, path)
     loaded = load_settings(path)
     assert loaded == original

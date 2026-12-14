@@ -85,6 +85,18 @@ def test_interceptacao_certa_com_varias_cartas(game3):
     assert game3.reaction_serial > serial            # janela reiniciada
 
 
+def test_interceptacao_sem_auto_reajuste_mantem_buraco():
+    g = Game(["A", "B"], seed=1, auto_compact=False)
+    for p in g.players:
+        g.initial_peek(p.id, 0)
+    g.players[1].hand = hand("7H", "2C", "7S", "9D")
+    _discard(g, 0, card("7D"))
+    assert g.intercept(1, [0, 2]) == [True, True]
+    assert g.players[1].hand[0] is None
+    assert g.players[1].hand[2] is None
+    assert str(g.players[1].hand[1]) == "2♣"
+
+
 def test_interceptacao_errada_gera_penalidade(game3):
     game3.players[1].hand = hand("7H", "2C", "3S", "9D")
     _discard(game3, 0, card("5D"))
