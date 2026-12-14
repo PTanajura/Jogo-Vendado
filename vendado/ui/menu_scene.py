@@ -19,10 +19,10 @@ class MenuScene:
         self.hand_size = hand_size
         cx = theme.WIDTH // 2
         self.buttons = [
-            Button("play", "Jogar", pygame.Rect(cx - 125, 310, 250, 52)),
-            Button("rules", "Regras", pygame.Rect(cx - 125, 380, 250, 48)),
-            Button("settings", "Configurações", pygame.Rect(cx - 125, 444, 250, 48)),
-            Button("quit", "Sair", pygame.Rect(cx - 125, 508, 250, 46)),
+            Button("play", "Jogar", pygame.Rect(cx - 125, 310, 250, 46)),
+            Button("rules", "Regras", pygame.Rect(cx - 125, 372, 250, 46)),
+            Button("settings", "Configurações", pygame.Rect(cx - 125, 434, 250, 46)),
+            Button("quit", "Sair", pygame.Rect(cx - 125, 496, 250, 46)),
         ]
 
     def handle(self, event) -> None:
