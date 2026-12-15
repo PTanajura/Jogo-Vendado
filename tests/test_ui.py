@@ -177,10 +177,22 @@ def test_botoes_fim_de_turno_confirmacao_e_atalho_espaco(app):
 
 
 def test_alterna_quem_comeca_entre_partidas(app):
+    from vendado.engine.scoring import MatchResult
     from vendado.ui.setup_scene import SetupScene
+    from vendado.ui.table_scene import TableScene
+
     setup = SetupScene(app, app.scene, num_bots=2, hand_size=4)
     setup._start()
     first_1 = app.scene.first_player
     setup._start()
     first_2 = app.scene.first_player
     assert first_1 != first_2
+
+    # Ao clicar em "Nova partida" após fim de jogo, o ganhador da rodada começa.
+    table = TableScene(app, 2, 4, seed=1, first_player=0)
+    table.ctrl.game.result = MatchResult(
+        winner_ids=(2,), loser_ids=(0,), scores={0: 15, 1: 10, 2: 3}, reason="end_call"
+    )
+    app.scene = table
+    table._press("new_game")
+    assert app.scene.first_player == 2

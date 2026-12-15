@@ -153,12 +153,13 @@ class TableScene:
         elif button_id == "call_end":
             self.confirm_end = True
         elif button_id == "new_game":
-            # Nova partida com a regra de continuidade e o próximo jogador começando.
+            # Nova partida: o ganhador da rodada anterior começa (com regra de continuidade).
             n = self.num_bots + 1
-            next_first = (self.first_player + 1) % n
+            result = self.ctrl.game.result
+            next_first = result.winner_ids[0] if (result and result.winner_ids) else (self.first_player + 1) % n
             self.app.next_first_player = (next_first + 1) % n
             self.app.scene = TableScene(self.app, self.num_bots, self.hand_size,
-                                        previous_result=self.ctrl.game.result,
+                                        previous_result=result,
                                         first_player=next_first)
         else:
             self.ctrl.press_button(button_id)
