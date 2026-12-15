@@ -1,14 +1,17 @@
 """
-Bot DIFÍCIL: domina suas cartas e atrapalha o jogo alheio.
+Bot DIFÍCIL: jogador estrategista.
 
 Características:
     - Memória quase perfeita (raramente esquece alguma carta).
-    - Turno: conhece a mão rápido e depois foca em eliminar cartas > 3.
-    - Reação: intercepta praticamente todas as cartas conhecidas e rouba com alta precisão.
-    - Habilidades: usa J para conhecer sua mão e depois as dos adversários;
-      usa Q para pegar cartas <= 3 ou bagunçar a mão dos adversários.
-    - Fim de jogo: pede o fim se tiver todas as cartas <= 3 e a menor quantidade
-      de cartas da mesa (ou soma total <= 4).
+    - Nunca chuta roubo às cegas: só rouba quando conhece a carta do oponente.
+    - Conhece rapidamente sua mão nos primeiros turnos.
+    - Coleciona K preto (0 pts) e Ás (1 pt) para manter a pontuação mínima.
+    - Junta cartas iguais (pares/trincas) quando têm valor razoável (<= 6),
+      visando interceptar várias cartas de uma só vez.
+    - Usa J para mapear sua mão e depois as dos adversários; usa Q para pegar
+      cartas baixas/pares ou embaralhar a mão dos adversários.
+    - Pede o fim com mão muito forte: todas <= 3 e menor número de cartas da mesa
+      (ou soma total <= 4).
 """
 
 from __future__ import annotations
@@ -30,58 +33,84 @@ class HardBot(Bot):
     def choose_initial_peek(self, game: Game) -> int:
         return self.rng.choice(game.players[self.id].filled_slots)
 
+    def _own_ranks(self, own: dict[int, object]) -> set[Rank]:
+        return {c.rank for c in own.values()}
+
+    def _worst_replaceable_slot(self, own: dict[int, object]) -> int:
+        """
+        Escolhe a pior carta própria para descartar/entregar, evitando quebrar
+        K preto (0), Ás (1) ou cartas repetidas (pares para interceptação múltipla).
+        """
+        counts: dict[Rank, int] = {}
+        for c in own.values():
+            counts[c.rank] = counts.get(c.rank, 0) + 1
+
+        def discard_priority(slot: int) -> tuple[int, int]:
+            c = own[slot]
+            is_isolated = 1 if counts[c.rank] == 1 else 0
+            return (is_isolated, c.points)
+
+        return max(own, key=discard_priority)
+
     def choose_decide(self, game: Game) -> int | None:
         drawn = self.memory.last_drawn
         own = self.memory.known_own(game)
         unknown = self.memory.unknown_own_slots(game)
 
-        # 1º: elimina carta alta conhecida (> 3) se comprou algo menor.
-        if own:
-            worst_slot = max(own, key=lambda s: own[s].points)
-            if own[worst_slot].points > 3 and drawn.points < own[worst_slot].points:
-                return worst_slot
+        # 1º: K preto (0) e Ás (1) são ouro — sempre entram no lugar da pior carta ou desconhecida.
+        if drawn.points <= 1:
+            if own:
+                worst = max(own, key=lambda s: own[s].points)
+                if own[worst].points > drawn.points:
+                    return worst
+            if unknown:
+                return self.rng.choice(unknown)
 
-        # 2º: conhece cartas próprias desconhecidas quando a compra é boa (<= 6).
-        if unknown and drawn.points <= 6:
+        # 2º: junta pares de cartas razoáveis (<= 6) para interceptar múltiplas de uma vez.
+        if drawn.points <= 6 and drawn.rank in self._own_ranks(own):
+            if own:
+                worst = self._worst_replaceable_slot(own)
+                if own[worst].points > drawn.points and own[worst].rank is not drawn.rank:
+                    return worst
+            if unknown:
+                return self.rng.choice(unknown)
+
+        # 3º: busca conhecer rapidamente a própria mão (troca desconhecida com qualquer carta < 10).
+        if unknown and drawn.points <= 8:
             return self.rng.choice(unknown)
 
-        # 3º: mesmo com tudo <= 3, melhora se comprou algo ainda menor (ex.: K preto = 0 ou Ás = 1).
+        # 4º: elimina cartas altas conhecidas (> 3) ou melhora cartas isoladas.
         if own:
-            worst_slot = max(own, key=lambda s: own[s].points)
-            if drawn.points < own[worst_slot].points:
-                return worst_slot
+            worst = self._worst_replaceable_slot(own)
+            if own[worst].points > 3 and drawn.points < own[worst].points:
+                return worst
+            if drawn.points < own[worst].points:
+                return worst
         return None
 
     def choose_reaction(self, game: Game) -> ReactionChoice:
         top = game.top_card
-        # Intercepta praticamente todas as cartas próprias conhecidas.
+        # Intercepta praticamente todas as cartas próprias conhecidas (inclusive múltiplas).
         mine = [s for s, c in self.memory.known_own(game).items() if c.matches(top)]
-        if mine and self.rng.random() < 0.96:
+        if mine and self.rng.random() < 0.97:
             return ("intercept", mine)
 
         if game.players[self.id].is_out:
             return None
 
-        # Roubo de alta precisão nas cartas conhecidas dos oponentes.
+        # Estrategista NUNCA chuta roubo às cegas: só rouba quando conhece a carta.
         matches = [(pid, s) for pid, s, c in self._opp_known(game) if c.matches(top)]
-        if matches and self.rng.random() < 0.90:
-            # Prefere roubar de quem tem menos cartas para atrasá-lo.
+        if matches and self.rng.random() < 0.92:
             pid, slot = min(matches, key=lambda item: game.players[item[0]].card_count)
-            return ("steal", pid, slot)
-
-        # Taxa de erro baixíssima (~2%).
-        opp_unknown = self._opp_unknown(game)
-        if opp_unknown and self.rng.random() < 0.02:
-            pid, slot = self.rng.choice(opp_unknown)
             return ("steal", pid, slot)
         return None
 
     def choose_give(self, game: Game) -> int:
         own = self.memory.known_own(game)
         if own:
-            worst_slot = max(own, key=lambda s: own[s].points)
-            if own[worst_slot].points > 3:
-                return worst_slot
+            worst = self._worst_replaceable_slot(own)
+            if own[worst].points > 3:
+                return worst
         unknown = self.memory.unknown_own_slots(game)
         return self.rng.choice(unknown or game.players[self.id].filled_slots)
 
@@ -102,16 +131,16 @@ class HardBot(Bot):
                 return ("peek", target.id, self.rng.choice(target.filled_slots))
             return ("skip",)
 
-        # Q: 1º troca carta sua > 3 por carta menor conhecida de um oponente.
+        # Q: 1º troca carta ruim sua (> 3) por carta baixa (<= 3) ou par conhecida de oponente.
         own = self.memory.known_own(game)
         opp_known = self._opp_known(game)
         if own and opp_known:
-            worst_slot = max(own, key=lambda s: own[s].points)
+            worst = self._worst_replaceable_slot(own)
             best_pid, best_slot, best_card = min(opp_known, key=lambda item: item[2].points)
-            if own[worst_slot].points > 3 and best_card.points < own[worst_slot].points:
-                return ("swap", (self.id, worst_slot), (best_pid, best_slot))
+            if own[worst].points > 3 and best_card.points < own[worst].points:
+                return ("swap", (self.id, worst), (best_pid, best_slot))
 
-        # 2º: atrapalha os adversários trocando cartas entre eles (priorizando quem tem menos cartas).
+        # 2º: atrapalha os adversários trocando cartas entre quem tem menos cartas.
         opponents = sorted(self._opponents(game), key=lambda p: p.card_count)
         if len(opponents) >= 2:
             p1, p2 = opponents[0], opponents[1]

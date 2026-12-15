@@ -107,6 +107,38 @@ def test_bot_dificil_pede_fim_com_mao_forte():
     assert bot.wants_to_end(g) is True
 
 
+def test_bot_dificil_coleciona_pares_e_nunca_chuta_roubo():
+    g = started_game(2)
+    g.players[1].hand = hand("5H", "2C", "8S", "9D")
+    bot = HardBot(1, random.Random(7))
+    bot.observe(g)
+    for s, c in enumerate(g.players[1].hand):
+        bot.memory.known[(1, s)] = c
+
+    # Compra um 5 (faz par com 5H na pos 0) -> troca pela pior carta isolada (9D na pos 3).
+    g.draw_pile.append(card("5C"))
+    bot.observe(g)
+    g.draw(0)
+    g.discard_drawn(0)
+    g.close_reaction()
+    g.end_turn(0)
+    g.draw_pile.append(card("5S"))
+    g.draw(1)
+    bot.observe(g)
+    assert bot.choose_decide(g) == 3
+
+    # Na reação com carta que não tem (10), nunca chuta roubo às cegas no oponente.
+    g.discard_drawn(1)
+    g.close_reaction()
+    g.end_turn(1)
+    g.draw_pile.append(card("10H"))
+    g.draw(0)
+    g.discard_drawn(0)
+    bot.observe(g)
+    for _ in range(20):
+        assert bot.choose_reaction(g) is None
+
+
 @pytest.mark.parametrize("difficulty", ["facil", "medio", "dificil"])
 def test_partidas_completas_com_cada_dificuldade(difficulty):
     """Garante que os bots de cada nível jogam partidas inteiras sem travar."""

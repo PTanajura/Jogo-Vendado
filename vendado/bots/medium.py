@@ -1,14 +1,14 @@
 """
-Bot MÉDIO: foca em suas próprias cartas.
+Bot MÉDIO: jogador casual que conhece bem as regras.
 
 Características:
     - Memória humana: lembra da maioria das cartas, podendo esquecer alguma de vez em quando.
-    - Turno: primeiro foca em conhecer sua mão; depois busca eliminar cartas > 5.
-    - Reação: intercepta a maioria das cartas conhecidas e arrisca roubos de cartas
-      já reveladas (podendo cometer erros ocasionais).
+    - Turno: foca primeiro em conhecer sua mão e depois em eliminar cartas > 5,
+      sem estratégia avançada de colecionar pares ou K preto.
+    - Reação: intercepta com segurança suas cartas conhecidas (erra muito pouco) e
+      tenta roubos apenas quando já viu a carta do oponente.
     - Habilidades: usa J majoritariamente para conhecer a própria mão e Q para
-      organizá-la em ordem crescente ou decrescente (a que exigir menos trocas),
-      sem nunca desperdiçar a habilidade.
+      organizá-la (crescente ou decrescente, a menos custosa), sem pular à toa.
     - Fim de jogo: pede o fim se todas as cartas da mão estiverem <= 5.
 """
 
@@ -55,23 +55,22 @@ class MediumBot(Bot):
 
     def choose_reaction(self, game: Game) -> ReactionChoice:
         top = game.top_card
-        # Intercepta a maioria das cartas conhecidas da própria mão.
+        # Jogador casual atento: intercepta quase todas as próprias cartas conhecidas.
         mine = [s for s, c in self.memory.known_own(game).items() if c.matches(top)]
-        if mine and self.rng.random() < 0.85:
+        if mine and self.rng.random() < 0.90:
             return ("intercept", mine)
 
         if game.players[self.id].is_out:
             return None
 
-        # Roubo em cartas já conhecidas de oponentes.
+        # Roubo em cartas já reveladas que conhece (raramente confunde posição).
         matches = [(pid, s) for pid, s, c in self._opp_known(game) if c.matches(top)]
-        if matches and self.rng.random() < 0.65:
+        if matches and self.rng.random() < 0.70:
             pid, slot = self.rng.choice(matches)
             return ("steal", pid, slot)
 
-        # Pequena chance de arriscar um roubo errado em carta não confirmada.
         opp_unknown = self._opp_unknown(game)
-        if opp_unknown and self.rng.random() < 0.05:
+        if opp_unknown and self.rng.random() < 0.02:
             pid, slot = self.rng.choice(opp_unknown)
             return ("steal", pid, slot)
         return None
