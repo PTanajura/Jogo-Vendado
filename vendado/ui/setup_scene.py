@@ -80,7 +80,10 @@ class SetupScene:
     def _start(self) -> None:
         save_settings(self.app.settings)
         from vendado.ui.table_scene import TableScene
-        self.app.scene = TableScene(self.app, self.num_bots, self.hand_size)
+        n = self.num_bots + 1
+        first = self.app.next_first_player % n
+        self.app.next_first_player = (first + 1) % n
+        self.app.scene = TableScene(self.app, self.num_bots, self.hand_size, first_player=first)
 
     def update(self, dt: float) -> None:
         pass
