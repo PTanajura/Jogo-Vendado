@@ -6,6 +6,10 @@ Execute com:   python main.py
 
 import asyncio
 
+# O import de `pygame` aqui é obrigatório para o pygbag (versão web)
+# detectar e carregar o Pygame em WebAssembly antes de iniciar o jogo.
+import pygame  # noqa: F401
+
 from vendado.ui.app import App
 
 
