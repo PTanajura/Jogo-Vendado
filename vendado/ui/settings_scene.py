@@ -1,6 +1,5 @@
 """
-Tela de Configurações: ajusta auto-reajuste das mãos, tela cheia
-e o modo desenvolvedor temporário.
+Tela de Configurações: ajusta auto-reajuste das mãos e o modo desenvolvedor temporário.
 """
 
 from __future__ import annotations
@@ -18,10 +17,9 @@ class SettingsScene:
         self.return_scene = return_scene
         cx = theme.WIDTH // 2
         self.buttons = [
-            Button("compact", "Alternar", pygame.Rect(cx + 150, 215, 140, 42)),
-            Button("fullscreen", "Alternar", pygame.Rect(cx + 150, 285, 140, 42)),
-            Button("dev", "Alternar", pygame.Rect(cx + 150, 355, 140, 42)),
-            Button("back", "Salvar e voltar", pygame.Rect(cx - 125, 480, 250, 46)),
+            Button("compact", "Alternar", pygame.Rect(cx + 150, 235, 140, 42)),
+            Button("dev", "Alternar", pygame.Rect(cx + 150, 315, 140, 42)),
+            Button("back", "Salvar e voltar", pygame.Rect(cx - 125, 455, 250, 46)),
         ]
 
     def handle(self, event) -> None:
@@ -38,9 +36,6 @@ class SettingsScene:
         s = self.app.settings
         if button_id == "compact":
             s.auto_compact = not s.auto_compact
-        elif button_id == "fullscreen":
-            s.fullscreen = not s.fullscreen
-            self.app.apply_display()
         elif button_id == "dev":
             s.dev_mode = not s.dev_mode
         elif button_id == "back":
@@ -60,16 +55,15 @@ class SettingsScene:
         draw_text(screen, "CONFIGURAÇÕES", f.big, theme.GOLD, center=(cx, 110))
 
         rows = [
-            ("Auto-reajuste das mãos:", "Sim" if s.auto_compact else "Não", 236),
-            ("Tela cheia (16:9):", "Sim" if s.fullscreen else "Não", 306),
-            ("Modo Desenvolvedor (F3):", "Ligado" if s.dev_mode else "Desligado", 376),
+            ("Auto-reajuste das mãos:", "Sim" if s.auto_compact else "Não", 256),
+            ("Modo Desenvolvedor (F3):", "Ligado" if s.dev_mode else "Desligado", 336),
         ]
         for label, value, y in rows:
             draw_text(screen, label, f.bold, theme.WHITE, midright=(cx - 40, y))
             draw_text(screen, value, f.big, theme.GOLD, center=(cx + 55, y))
 
         draw_text(screen, "Auto-reajuste: 'Sim' junta as cartas removidas; 'Não' mantém posições fixas.",
-                  f.small, theme.GRAY, center=(cx, 435))
+                  f.small, theme.GRAY, center=(cx, 405))
 
         mouse = self.app.mouse_pos()
         for b in self.buttons:

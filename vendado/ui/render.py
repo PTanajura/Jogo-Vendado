@@ -7,26 +7,34 @@ não depende de arquivos de arte por enquanto.
 
 from __future__ import annotations
 
+import sys
+
 import pygame
 
 from vendado.engine import Card
 from vendado.ui import theme
 
 
+def _make_font(size: int, bold: bool = False) -> pygame.font.Font:
+    # No navegador (pygbag/emscripten) usamos a fonte embutida do Pygame (tem acentos e ♠♥♦♣).
+    if sys.platform == "emscripten":
+        return pygame.font.Font(None, size)
+    return pygame.font.SysFont(theme.FONT_NAMES, size, bold=bold)
+
+
 class Fonts:
     """Carrega as fontes uma única vez (carregar fonte a cada quadro é lento)."""
 
     def __init__(self) -> None:
-        name = theme.FONT_NAMES
-        self.title = pygame.font.SysFont(name, 72, bold=True)
-        self.big = pygame.font.SysFont(name, 30, bold=True)
-        self.normal = pygame.font.SysFont(name, 20)
-        self.bold = pygame.font.SysFont(name, 20, bold=True)
-        self.small = pygame.font.SysFont(name, 16)
-        self.card_large = pygame.font.SysFont(name, 24, bold=True)
-        self.card_small = pygame.font.SysFont(name, 15, bold=True)
-        self.suit_large = pygame.font.SysFont(name, 40)
-        self.suit_small = pygame.font.SysFont(name, 22)
+        self.title = _make_font(72, bold=True)
+        self.big = _make_font(30, bold=True)
+        self.normal = _make_font(20)
+        self.bold = _make_font(20, bold=True)
+        self.small = _make_font(16)
+        self.card_large = _make_font(24, bold=True)
+        self.card_small = _make_font(15, bold=True)
+        self.suit_large = _make_font(40)
+        self.suit_small = _make_font(22)
 
 
 def draw_text(surface, text, font, color, **pos) -> pygame.Rect:

@@ -12,8 +12,9 @@ As regras completas estão em [`Regras do Jogo.txt`](Regras%20do%20Jogo.txt).
 | Interface gráfica (Pygame) | ✅ Versão jogável com menus, regras e pausa |
 | Bots (Fácil, Médio e Difícil) | ✅ Implementados e selecionáveis na partida |
 | Animações contínuas | ✅ Movimentos suaves das cartas (Etapa 1) |
+| Versão web (GitHub Pages) | ✅ Workflow configurado (`pygbag`) |
 | Multiplayer online | ⏳ Depois da versão solo completa |
-| Hospedagem | ⏳ Por último |
+| Hospedagem | ✅ GitHub Pages (automático na `main`) |
 
 ## Como rodar
 
@@ -77,7 +78,7 @@ vendado/
     ├── menu_scene.py  # tela inicial (Jogar, Regras, Configurações, Sair)
     ├── setup_scene.py # escolha de bots, cartas, janela de reação, velocidade e dificuldade
     ├── rules_scene.py # tela de regras em abas
-    ├── settings_scene.py # auto-reajuste, tela cheia (16:9) e modo dev (F3)
+    ├── settings_scene.py # auto-reajuste e modo dev (F3)
     ├── table_scene.py # tela da mesa (inclui pausa e modo dev)
     ├── messages.py    # textos do histórico e do resultado
     └── theme.py       # cores e tamanhos
