@@ -31,7 +31,7 @@ jobs:
         run: pip install pygbag
 
       - name: Gerar build WebAssembly (pygbag)
-        run: python -m pygbag --build .
+        run: python -m pygbag --ume_block 0 --build .
 
       - name: Enviar artefato do Pages
         uses: actions/upload-pages-artifact@v3
