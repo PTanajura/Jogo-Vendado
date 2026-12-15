@@ -33,7 +33,6 @@ class UserSettings:
     reaction_seconds: float = 5.0
     bot_speed: str = "normal"
     difficulty: str = "medio"
-    fullscreen: bool = False
     auto_compact: bool = False
     dev_mode: bool = False
 
@@ -69,7 +68,6 @@ def load_settings(path: Path = SETTINGS_FILE) -> UserSettings:
             reaction_seconds=reaction,
             bot_speed=speed,
             difficulty=difficulty,
-            fullscreen=bool(data.get("fullscreen", False)),
             auto_compact=bool(data.get("auto_compact", False)),
             dev_mode=bool(data.get("dev_mode", False)),
         )

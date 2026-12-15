@@ -9,7 +9,6 @@ def test_carrega_padrao_quando_arquivo_nao_existe(tmp_path):
         reaction_seconds=5.0,
         bot_speed="normal",
         difficulty="medio",
-        fullscreen=False,
         auto_compact=False,
         dev_mode=False,
     )
@@ -21,7 +20,6 @@ def test_salva_e_carrega_preferencias(tmp_path):
         reaction_seconds=7.0,
         bot_speed="lento",
         difficulty="dificil",
-        fullscreen=True,
         auto_compact=True,
         dev_mode=True,
     )
