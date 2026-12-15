@@ -14,6 +14,8 @@ Exemplos de como cada evento altera a memória:
 
 from __future__ import annotations
 
+import random
+
 from vendado.engine.card import Card
 from vendado.engine.events import Event, EventType
 from vendado.engine.game import Game
@@ -22,9 +24,20 @@ Position = tuple[int, int]
 
 
 class BotMemory:
-    def __init__(self, me: int) -> None:
+    def __init__(
+        self,
+        me: int,
+        max_items: int | None = None,
+        forget_on_other_swap: float = 0.0,
+        forget_on_turn: float = 0.0,
+        rng: random.Random | None = None,
+    ) -> None:
         self.me = me                              # id do bot dono desta memória
-        self.known: dict[Position, Card] = {}     # o que o bot sabe
+        self.max_items = max_items                # limite de lembranças (ex.: Fácil lembra 3)
+        self.forget_on_other_swap = forget_on_other_swap
+        self.forget_on_turn = forget_on_turn
+        self.rng = rng or random.Random()
+        self.known: dict[Position, Card] = {}     # o que o bot sabe (ordem = mais antiga -> mais nova)
         self.last_drawn: Card | None = None       # última carta que ELE comprou
         self._cursor = 0                          # até qual evento já leu
 
@@ -52,6 +65,15 @@ class BotMemory:
         return [s for s in game.players[self.me].filled_slots if s not in known]
 
     # ------------------------------------------------------------- atualização
+    def _remember(self, pos: Position, card: Card) -> None:
+        """Guarda uma lembrança como a mais recente e respeita o limite `max_items`."""
+        self.known.pop(pos, None)
+        self.known[pos] = card
+        if self.max_items is not None:
+            while len(self.known) > self.max_items:
+                oldest = next(iter(self.known))
+                del self.known[oldest]
+
     def _forget(self, pos: Position) -> Card | None:
         return self.known.pop(pos, None)
 
@@ -77,20 +99,28 @@ class BotMemory:
         d, t = e.data, e.type
 
         if t is EventType.INITIAL_PEEK:
-            self.known[(d["player"], d["slot"])] = d["card"]
+            self._remember((d["player"], d["slot"]), d["card"])
         elif t is EventType.CONTINUITY_PEEK:
-            self.known[(d["owner"], d["slot"])] = d["card"]
+            self._remember((d["owner"], d["slot"]), d["card"])
         elif t is EventType.PEEK_RESULT:
-            self.known[(d["target"], d["slot"])] = d["card"]
+            self._remember((d["target"], d["slot"]), d["card"])
+
+        elif t is EventType.TURN_STARTED and d["player"] == self.me:
+            if self.forget_on_turn > 0 and len(self.known) > 1:
+                # Pequena chance de esquecer uma lembrança antiga no início do próprio turno.
+                candidates = list(self.known)[:-1]
+                for pos in candidates:
+                    if self.rng.random() < self.forget_on_turn:
+                        self._forget(pos)
 
         elif t is EventType.DRAWN_CARD_SEEN:
             self.last_drawn = d["card"]
         elif t is EventType.HAND_SWAPPED:
             pos = (d["player"], d["slot"])
             if d["player"] == self.me and self.last_drawn is not None:
-                self.known[pos] = self.last_drawn   # eu sei o que coloquei ali
+                self._remember(pos, self.last_drawn)   # eu sei o que coloquei ali
             else:
-                self._forget(pos)                   # outro jogador colocou algo desconhecido
+                self._forget(pos)                        # outro jogador colocou algo desconhecido
 
         elif t is EventType.CARD_DISCARDED:
             # Se auto_compact estiver ativo, as cartas seguintes recuam; senão, só esquece.
@@ -105,9 +135,9 @@ class BotMemory:
                     self._shift_left(d["target"], d["slot"])
 
         elif t is EventType.INTERCEPT_FAILED:
-            self.known[(d["player"], d["slot"])] = d["card"]   # carta foi revelada
+            self._remember((d["player"], d["slot"]), d["card"])   # carta foi revelada
         elif t is EventType.STEAL_FAILED:
-            self.known[(d["target"], d["slot"])] = d["card"]
+            self._remember((d["target"], d["slot"]), d["card"])
 
         elif t is EventType.CARD_GIVEN:
             # A carta muda de dono: sai da mão do ladrão e entra na posição do alvo.
@@ -117,15 +147,16 @@ class BotMemory:
                 self._shift_left(d["player"], d["from_slot"])
                 self._shift_right(d["target"], d["to_slot"])
             if card is not None:
-                self.known[(d["target"], d["to_slot"])] = card
+                self._remember((d["target"], d["to_slot"]), card)
 
         elif t is EventType.SWAP_USED:
             a, b = tuple(d["a"]), tuple(d["b"])
             card_a, card_b = self._forget(a), self._forget(b)
-            if card_b is not None:
-                self.known[a] = card_b
-            if card_a is not None:
-                self.known[b] = card_a
+            other = d["player"] != self.me
+            if card_b is not None and not (other and self.rng.random() < self.forget_on_other_swap):
+                self._remember(a, card_b)
+            if card_a is not None and not (other and self.rng.random() < self.forget_on_other_swap):
+                self._remember(b, card_a)
 
         elif t is EventType.PENALTY:
             self._forget((d["player"], d["slot"]))  # carta nova, ninguém viu

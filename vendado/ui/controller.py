@@ -18,7 +18,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from vendado import config
-from vendado.bots import Bot, SimpleBot
+from vendado.bots import Bot, create_bot
 from vendado.engine import Card, EventType, Game, Phase, Rank, RuleError
 from vendado.engine.scoring import MatchResult
 from vendado.ui.messages import describe_event
@@ -28,16 +28,18 @@ BOT_NAMES = ["Ana", "Beto", "Caio", "Duda", "Edu", "Fábio", "Gabi", "Léo", "Ni
 
 # Tempos (em segundos) para a partida ficar acompanhável.
 BOT_SPEED_PRESETS: dict[str, tuple[float, tuple[float, float]]] = {
-    "lento": (1.8, (1.8, 4.2)),
-    "normal": (1.2, (1.2, 3.6)),
-    "rapido": (0.6, (0.6, 1.8)),
+    "lento": (2.6, (2.2, 4.5)),
+    "normal": (1.8, (1.8, 4.2)),
+    "rapido": (1.2, (1.2, 3.6)),
 }
-BOT_THINK_SECONDS = 1.2             # padrão ("normal")
-BOT_REACTION_RANGE = (1.2, 3.6)     # padrão ("normal")
+BOT_THINK_SECONDS = 1.8             # padrão ("normal")
+BOT_REACTION_RANGE = (1.8, 4.2)     # padrão ("normal")
+INITIAL_PEEK_SECONDS = 1.8          # tempo curto para memorizar a carta inicial
 REVEAL_SECONDS = 2.5                # quanto tempo uma carta espiada fica visível
 FAILED_REVEAL_SECONDS = 2.5         # carta revelada num erro de interceptação/roubo
 HIGHLIGHT_SECONDS = 1.2             # destaque visual de posições que mudaram
 MESSAGE_SECONDS = 2.5
+END_BANNER_SECONDS = 2.8            # aviso grande no centro quando alguém pede o fim
 
 Position = tuple[int, int]
 
@@ -59,10 +61,12 @@ class GameController:
         first_player: int = 0,
         reaction_seconds: float = config.REACTION_WINDOW_SECONDS,
         bot_speed: str = "normal",
-        auto_compact: bool = True,
+        difficulty: str = "medio",
+        auto_compact: bool = False,
     ) -> None:
         self.rng = random.Random(seed)
         self.reaction_seconds = reaction_seconds
+        self.difficulty = difficulty
         think, react_range = BOT_SPEED_PRESETS.get(bot_speed, BOT_SPEED_PRESETS["normal"])
         self.bot_think_seconds = think
         self.bot_reaction_range = react_range
@@ -71,7 +75,7 @@ class GameController:
                          first_player=first_player, previous_result=previous_result,
                          auto_compact=auto_compact)
         self.bots: dict[int, Bot] = {
-            pid: SimpleBot(pid, random.Random(self.rng.random()))
+            pid: create_bot(difficulty, pid, random.Random(self.rng.random()))
             for pid in range(1, num_bots + 1)
         }
 
@@ -82,6 +86,9 @@ class GameController:
         self.log: deque[str] = deque(maxlen=9)            # histórico na tela
         self.message = ""                                 # aviso temporário
         self._message_until = 0.0
+        self.end_call_banner = ""                         # aviso grande de pedido de fim
+        self._end_banner_until = 0.0
+        self._start_hold_until = 0.0                      # aguarda espiada inicial virar
         self.q_selection: Position | None = None          # 1ª carta escolhida na Dama
 
         self._event_cursor = 0
@@ -99,6 +106,8 @@ class GameController:
         g = self.game
         if g.phase is Phase.INITIAL_PEEK:
             self._bots_initial_peek()
+        elif self.is_waiting_initial_flip():
+            pass  # aguarda a carta da espiada inicial virar para baixo antes de começar
         elif g.phase is Phase.REACTION:
             self._update_reaction()
         elif g.phase is not Phase.GAME_OVER:
@@ -109,6 +118,9 @@ class GameController:
     # ======================================================================
     # Consultas para a tela
     # ======================================================================
+    def is_waiting_initial_flip(self) -> bool:
+        """True enquanto a carta da espiada inicial ainda está visível."""
+        return self.time < self._start_hold_until
     @property
     def phase(self) -> Phase:
         return self.game.phase
@@ -160,8 +172,11 @@ class GameController:
         if g.phase is Phase.INITIAL_PEEK:
             if HUMAN_ID not in g.initial_peeks:
                 return "Clique em 1 carta sua para espiar (memorize!)"
-            return "Aguardando os outros jogadores..."
+            return "Memorize sua carta..."
         if g.phase is Phase.DRAW:
+            if self.is_waiting_initial_flip():
+                has_continuity = any(pid != HUMAN_ID for pid, _ in self.reveals)
+                return "Continuidade: memorize a carta do perdedor!" if has_continuity else "Memorize sua carta..."
             return "Sua vez: clique no monte para comprar" if self.human_turn \
                 else f"Vez de {current}"
         if g.phase is Phase.DECIDE:
@@ -198,7 +213,10 @@ class GameController:
         try:
             if g.phase is Phase.INITIAL_PEEK and pid == HUMAN_ID:
                 card = g.initial_peek(HUMAN_ID, slot)
-                self._reveal(pid, slot, card, REVEAL_SECONDS + 1)
+                self._reveal(pid, slot, card, INITIAL_PEEK_SECONDS)
+                self._start_hold_until = self.time + INITIAL_PEEK_SECONDS
+            elif self.is_waiting_initial_flip():
+                return
             elif g.phase is Phase.DECIDE and self.human_turn and pid == HUMAN_ID:
                 g.swap_with_hand(HUMAN_ID, slot)
             elif g.phase is Phase.REACTION:
@@ -218,6 +236,8 @@ class GameController:
             self.show_message(str(err))
 
     def click_draw_pile(self) -> None:
+        if self.is_waiting_initial_flip():
+            return
         if self.game.phase is Phase.DRAW and self.human_turn:
             self._safe(lambda: self.game.draw(HUMAN_ID))
 
@@ -293,6 +313,8 @@ class GameController:
         self.error_highlights = {k: v for k, v in self.error_highlights.items() if v > self.time}
         if self.message and self.time > self._message_until:
             self.message = ""
+        if self.end_call_banner and self.time > self._end_banner_until:
+            self.end_call_banner = ""
 
     def _process_events(self) -> None:
         """Lê os eventos novos visíveis ao humano: histórico + efeitos visuais."""
@@ -328,7 +350,9 @@ class GameController:
             self.error_highlights[(d["target"], d["slot"])] = self.time + FAILED_REVEAL_SECONDS
             self.show_message(f"{self.names[d['player']]} errou o roubo!")
         elif t is EventType.CONTINUITY_PEEK:
-            self._reveal(d["owner"], d["slot"], d["card"], REVEAL_SECONDS + 1)
+            # Perdedor espia após a carta do usuário virar, pelo mesmo tempo.
+            self._reveal(d["owner"], d["slot"], d["card"], INITIAL_PEEK_SECONDS)
+            self._start_hold_until = max(self._start_hold_until, self.time + INITIAL_PEEK_SECONDS)
         elif t is EventType.CARD_DISCARDED:
             if d.get("compact", True):
                 if d["source"] == "intercept":
@@ -347,9 +371,15 @@ class GameController:
                 self._shift_visuals(d["player"], d["from_slot"], -1)
                 self._shift_visuals(d["target"], d["to_slot"], +1)
             self.highlights[(d["target"], d["to_slot"])] = until
+        elif t is EventType.END_CALLED:
+            self.end_call_banner = f"{self.names[d['player']].upper()} PEDIU O FIM!"
+            self._end_banner_until = self.time + END_BANNER_SECONDS
 
     # ---------------------------------------------------------------- bots
     def _bots_initial_peek(self) -> None:
+        # Os bots (inclusive o perdedor) aguardam o usuário espiar e a carta virar para baixo.
+        if HUMAN_ID not in self.game.initial_peeks or self.is_waiting_initial_flip():
+            return
         for pid, bot in self.bots.items():
             if pid not in self.game.initial_peeks and self.game.phase is Phase.INITIAL_PEEK:
                 bot.observe(self.game)

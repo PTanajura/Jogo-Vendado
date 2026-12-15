@@ -20,14 +20,21 @@ BOT_SPEED_LABELS = {
     "normal": "Normal",
     "rapido": "Rápido",
 }
+DIFFICULTY_OPTIONS = ("facil", "medio", "dificil")
+DIFFICULTY_LABELS = {
+    "facil": "Fácil",
+    "medio": "Médio",
+    "dificil": "Difícil",
+}
 
 
 @dataclass
 class UserSettings:
     reaction_seconds: float = 5.0
     bot_speed: str = "normal"
+    difficulty: str = "medio"
     fullscreen: bool = False
-    auto_compact: bool = True
+    auto_compact: bool = False
     dev_mode: bool = False
 
     def cycle_reaction(self, step: int = 1) -> None:
@@ -37,6 +44,10 @@ class UserSettings:
     def cycle_bot_speed(self, step: int = 1) -> None:
         idx = BOT_SPEED_OPTIONS.index(self.bot_speed) if self.bot_speed in BOT_SPEED_OPTIONS else 1
         self.bot_speed = BOT_SPEED_OPTIONS[(idx + step) % len(BOT_SPEED_OPTIONS)]
+
+    def cycle_difficulty(self, step: int = 1) -> None:
+        idx = DIFFICULTY_OPTIONS.index(self.difficulty) if self.difficulty in DIFFICULTY_OPTIONS else 1
+        self.difficulty = DIFFICULTY_OPTIONS[(idx + step) % len(DIFFICULTY_OPTIONS)]
 
 
 def load_settings(path: Path = SETTINGS_FILE) -> UserSettings:
@@ -51,11 +62,15 @@ def load_settings(path: Path = SETTINGS_FILE) -> UserSettings:
         speed = str(data.get("bot_speed", "normal"))
         if speed not in BOT_SPEED_OPTIONS:
             speed = "normal"
+        difficulty = str(data.get("difficulty", "medio"))
+        if difficulty not in DIFFICULTY_OPTIONS:
+            difficulty = "medio"
         return UserSettings(
             reaction_seconds=reaction,
             bot_speed=speed,
+            difficulty=difficulty,
             fullscreen=bool(data.get("fullscreen", False)),
-            auto_compact=bool(data.get("auto_compact", True)),
+            auto_compact=bool(data.get("auto_compact", False)),
             dev_mode=bool(data.get("dev_mode", False)),
         )
     except (OSError, ValueError, TypeError):

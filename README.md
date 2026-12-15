@@ -9,8 +9,8 @@ As regras completas estão em [`Regras do Jogo.txt`](Regras%20do%20Jogo.txt).
 | Etapa | Situação |
 |---|---|
 | Motor de regras (Python puro) | ✅ Pronto e testado |
-| Interface gráfica (Pygame) | ✅ Primeira versão jogável (com bot provisório) |
-| Bot nível médio | ⏳ Próxima etapa |
+| Interface gráfica (Pygame) | ✅ Versão jogável com menus, regras e pausa |
+| Bots (Fácil, Médio e Difícil) | ✅ Implementados e selecionáveis na partida |
 | Bots fácil e difícil | ⏳ Planejado |
 | Multiplayer online | ⏳ Depois da versão solo completa |
 | Hospedagem | ⏳ Por último |
@@ -64,8 +64,10 @@ vendado/
 │   └── errors.py      # RuleError para ações inválidas
 ├── bots/              # jogadores do computador
 │   ├── base.py        # contrato que todo bot segue
-│   ├── memory.py      # memória do bot (lê só eventos que ele pode ver)
-│   └── simple.py      # bot provisório (será trocado pelo nível médio)
+│   ├── memory.py      # memória do bot (com limite/esquecimento por nível)
+│   ├── easy.py        # nível Fácil
+│   ├── medium.py      # nível Médio
+│   └── hard.py        # nível Difícil
 └── ui/                # interface gráfica (Pygame)
     ├── app.py         # janela e game loop
     ├── controller.py  # liga motor + tempo + bots + cliques (sem Pygame)

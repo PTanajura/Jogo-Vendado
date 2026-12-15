@@ -8,7 +8,7 @@ from conftest import card, hand
 
 from vendado import config
 from vendado.engine import Phase
-from vendado.ui.controller import HUMAN_ID, REVEAL_SECONDS, GameController
+from vendado.ui.controller import HUMAN_ID, INITIAL_PEEK_SECONDS, GameController
 
 DT = 1 / 30  # um "quadro" de 30 FPS
 
@@ -36,14 +36,55 @@ def quiet_bots(ctrl):
 def ctrl():
     c = GameController(num_bots=2, seed=5)
     c.update(DT)                 # bots fazem a espiada inicial
-    c.click_card(HUMAN_ID, 0)    # humano espia -> começa o 1º turno (humano)
+    c.click_card(HUMAN_ID, 0)    # humano espia
+    run(c, INITIAL_PEEK_SECONDS + 0.1)  # espera a carta virar para baixo para começar
     return c
 
 
-def test_espiada_inicial_aparece_e_depois_some(ctrl):
-    assert ctrl.visible_card(HUMAN_ID, 0) is not None
-    run(ctrl, REVEAL_SECONDS + 1.5)
-    assert ctrl.visible_card(HUMAN_ID, 0) is None
+def test_espiada_inicial_segura_inicio_ate_virar_para_baixo():
+    c = GameController(num_bots=2, seed=5, first_player=1)
+    c.update(DT)
+    c.click_card(HUMAN_ID, 0)
+    assert c.visible_card(HUMAN_ID, 0) is not None
+    assert c.is_waiting_initial_flip() is True
+    # Enquanto a carta está visível, os bots ainda não espiaram nem compraram.
+    run(c, INITIAL_PEEK_SECONDS - 0.3)
+    assert c.phase is Phase.INITIAL_PEEK and c.game.drawn_card is None
+    # Depois que vira para baixo, os bots espiam e o jogo começa.
+    run(c, 0.5)
+    assert c.is_waiting_initial_flip() is False
+    assert c.visible_card(HUMAN_ID, 0) is None
+    assert c.phase is Phase.DRAW
+
+
+def test_continuidade_bot_perdedor_espia_depois_do_usuario_pelo_mesmo_tempo():
+    from vendado.engine.scoring import MatchResult
+    prev = MatchResult(winner_ids=(0,), loser_ids=(1,), scores={0: 2, 1: 20}, reason="end_call")
+    c = GameController(num_bots=1, seed=5, previous_result=prev)
+    c.update(DT)
+    c.click_card(HUMAN_ID, 0)
+    # Durante a espiada do usuário, a carta do perdedor ainda não aparece.
+    run(c, INITIAL_PEEK_SECONDS - 0.3)
+    assert c.visible_card(1, 0) is None
+    # Quando a do usuário vira para baixo, o bot perdedor espia pelo mesmo tempo.
+    run(c, 0.5)
+    loser_slot = c.game.initial_peeks[1]
+    assert c.visible_card(1, loser_slot) is not None
+    assert c.is_waiting_initial_flip() is True
+    run(c, INITIAL_PEEK_SECONDS + 0.1)
+    assert c.visible_card(1, loser_slot) is None
+    assert c.is_waiting_initial_flip() is False
+
+
+def test_aviso_grande_quando_alguem_pede_o_fim(ctrl):
+    quiet_bots(ctrl)
+    ctrl.game.draw_pile.append(card("5C"))
+    ctrl.click_draw_pile()
+    ctrl.click_discard_pile()
+    ctrl.press_button("pass_reaction")
+    ctrl.press_button("call_end")
+    ctrl.update(DT)
+    assert "PEDIU O FIM" in ctrl.end_call_banner
 
 
 def test_janela_de_reacao_fecha_em_5_segundos(ctrl):
@@ -135,6 +176,7 @@ def test_bots_jogam_sozinhos_ate_o_fim():
     c = GameController(num_bots=3, seed=11)
     c.update(DT)
     c.click_card(HUMAN_ID, 0)
+    run(c, INITIAL_PEEK_SECONDS + 0.1)
     turns = 0
     for _ in range(int(900 / DT)):
         g = c.game

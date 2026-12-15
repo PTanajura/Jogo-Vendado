@@ -68,7 +68,8 @@ def test_menu_e_mesa_desenham_sem_erro(app):
         scene.update(1 / 30)
         scene.draw(app.screen)
     scene.ctrl.click_card(0, 0)
-    scene.update(1 / 30)
+    for _ in range(60):                            # ~2s: espera espiada inicial virar
+        scene.update(1 / 30)
     scene.draw(app.screen)
     assert scene.ctrl.phase is not Phase.INITIAL_PEEK
 
@@ -113,10 +114,13 @@ def test_telas_regras_config_e_modo_dev(app):
     settings.draw(app.screen)
 
     app.settings.dev_mode = True
+    assert "menu_scene.py" in app.current_file_label()
     table = TableScene(app, 2, 4, seed=1)
+    app.scene = table
+    assert "table_scene.py" in app.current_file_label()
     table.dev_reveal_all = True
     table.update(1 / 30)
-    table.draw(app.screen)
+    app.draw()
 
 
 def test_menu_abre_setup_antes_da_mesa(app):
@@ -124,10 +128,17 @@ def test_menu_abre_setup_antes_da_mesa(app):
     from vendado.ui.table_scene import TableScene
 
     play_btn = next(b for b in app.scene.buttons if b.id == "play")
+    assert len({b.rect.height for b in app.scene.buttons}) == 1  # altura padronizada
     app.scene.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=play_btn.rect.center))
     assert isinstance(app.scene, SetupScene)
 
+    diff_btn = next(b for b in app.scene.buttons if b.id == "diff")
+    app.scene.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=diff_btn.rect.center))
+    assert app.settings.difficulty == "dificil"
+
     start_btn = next(b for b in app.scene.buttons if b.id == "start")
+    back_btn = next(b for b in app.scene.buttons if b.id == "back")
+    assert start_btn.rect.height == back_btn.rect.height
     app.scene.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=start_btn.rect.center))
     assert isinstance(app.scene, TableScene)
 
@@ -139,6 +150,8 @@ def test_botoes_fim_de_turno_confirmacao_e_atalho_espaco(app):
     scene = TableScene(app, 2, 4, seed=1)
     scene.update(1 / 30)
     scene.ctrl.click_card(0, 0)
+    for _ in range(int(2.0 / (1 / 30))):
+        scene.update(1 / 30)
     scene.ctrl.game.draw_pile.append(card("5C"))
     scene.ctrl.click_draw_pile()
     scene.ctrl.click_discard_pile()
@@ -162,3 +175,25 @@ def test_botoes_fim_de_turno_confirmacao_e_atalho_espaco(app):
     # Espaço encerra o turno.
     scene.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
     assert scene.ctrl.game.current == 1
+
+
+def test_alterna_quem_comeca_entre_partidas(app):
+    from vendado.engine.scoring import MatchResult
+    from vendado.ui.setup_scene import SetupScene
+    from vendado.ui.table_scene import TableScene
+
+    setup = SetupScene(app, app.scene, num_bots=2, hand_size=4)
+    setup._start()
+    first_1 = app.scene.first_player
+    setup._start()
+    first_2 = app.scene.first_player
+    assert first_1 != first_2
+
+    # Ao clicar em "Nova partida" após fim de jogo, o ganhador da rodada começa.
+    table = TableScene(app, 2, 4, seed=1, first_player=0)
+    table.ctrl.game.result = MatchResult(
+        winner_ids=(2,), loser_ids=(0,), scores={0: 15, 1: 10, 2: 3}, reason="end_call"
+    )
+    app.scene = table
+    table._press("new_game")
+    assert app.scene.first_player == 2

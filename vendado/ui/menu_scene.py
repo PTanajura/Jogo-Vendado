@@ -19,10 +19,10 @@ class MenuScene:
         self.hand_size = hand_size
         cx = theme.WIDTH // 2
         self.buttons = [
-            Button("play", "Jogar", pygame.Rect(cx - 125, 310, 250, 52)),
-            Button("rules", "Regras", pygame.Rect(cx - 125, 380, 250, 48)),
-            Button("settings", "Configurações", pygame.Rect(cx - 125, 444, 250, 48)),
-            Button("quit", "Sair", pygame.Rect(cx - 125, 508, 250, 46)),
+            Button("play", "Jogar", pygame.Rect(cx - 125, 310, 250, 46)),
+            Button("rules", "Regras", pygame.Rect(cx - 125, 372, 250, 46)),
+            Button("settings", "Configurações", pygame.Rect(cx - 125, 434, 250, 46)),
+            Button("quit", "Sair", pygame.Rect(cx - 125, 496, 250, 46)),
         ]
 
     def handle(self, event) -> None:
@@ -58,10 +58,6 @@ class MenuScene:
         cx = theme.WIDTH // 2
         draw_text(screen, "VENDADO", f.title, theme.GOLD, center=(cx, 160))
         draw_text(screen, "memória, blefe e reflexo", f.normal, theme.WHITE, center=(cx, 222))
-
-        if self.app.settings.dev_mode:
-            draw_text(screen, "[MODO DEV ATIVO - F3]", f.small, theme.CYAN,
-                      topright=(theme.WIDTH - 16, 12))
 
         mouse = self.app.mouse_pos()
         for b in self.buttons:
