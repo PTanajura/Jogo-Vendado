@@ -11,7 +11,7 @@ As regras completas estão em [`Regras do Jogo.txt`](Regras%20do%20Jogo.txt).
 | Motor de regras (Python puro) | ✅ Pronto e testado |
 | Interface gráfica (Pygame) | ✅ Versão jogável com menus, regras e pausa |
 | Bots (Fácil, Médio e Difícil) | ✅ Implementados e selecionáveis na partida |
-| Bots fácil e difícil | ⏳ Planejado |
+| Animações contínuas | ✅ Movimentos suaves das cartas (Etapa 1) |
 | Multiplayer online | ⏳ Depois da versão solo completa |
 | Hospedagem | ⏳ Por último |
 
@@ -29,7 +29,7 @@ python -m pytest      # roda os testes automatizados
 
 | Momento | O que fazer |
 |---|---|
-| Início | Clique em 1 carta sua para espiar (ela aparece por alguns segundos) |
+| Início | Clique em 1 carta sua para espiar (ela vira por ~1,8 s antes do 1º turno) |
 | Sua vez | Clique no **monte** para comprar |
 | Com a compra | Clique no **descarte** para descartar, ou numa **carta sua** para trocar |
 | Janela de reação (5 s) | Clique numa **carta sua** para interceptar ou numa **carta de oponente** para roubar (`Espaço` passa) |
@@ -70,13 +70,14 @@ vendado/
 │   └── hard.py        # nível Difícil
 └── ui/                # interface gráfica (Pygame)
     ├── app.py         # janela e game loop
+    ├── animations.py  # animações contínuas das cartas (ease-out e arcos)
     ├── controller.py  # liga motor + tempo + bots + cliques (sem Pygame)
     ├── layout.py      # posições na tela
     ├── render.py      # desenho de cartas, textos e botões
     ├── menu_scene.py  # tela inicial (Jogar, Regras, Configurações, Sair)
-    ├── setup_scene.py # escolha da quantidade de bots e cartas
+    ├── setup_scene.py # escolha de bots, cartas, janela de reação, velocidade e dificuldade
     ├── rules_scene.py # tela de regras em abas
-    ├── settings_scene.py # tela de configurações (inclui auto-reajuste das mãos)
+    ├── settings_scene.py # auto-reajuste, tela cheia (16:9) e modo dev (F3)
     ├── table_scene.py # tela da mesa (inclui pausa e modo dev)
     ├── messages.py    # textos do histórico e do resultado
     └── theme.py       # cores e tamanhos
