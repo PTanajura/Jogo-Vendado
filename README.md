@@ -11,7 +11,7 @@ As regras completas estão em [`Regras do Jogo.txt`](Regras%20do%20Jogo.txt).
 | Motor de regras (Python puro) | ✅ Pronto e testado |
 | Interface gráfica (Pygame) | ✅ Versão jogável com menus, regras e pausa |
 | Bots (Fácil, Médio e Difícil) | ✅ Implementados e selecionáveis na partida |
-| Animações contínuas | ⏳ Em desenvolvimento |
+| Animações contínuas | ✅ Movimentos suaves das cartas (Etapa 1) |
 | Multiplayer online | ⏳ Depois da versão solo completa |
 | Hospedagem | ⏳ Por último |
 
@@ -70,6 +70,7 @@ vendado/
 │   └── hard.py        # nível Difícil
 └── ui/                # interface gráfica (Pygame)
     ├── app.py         # janela e game loop
+    ├── animations.py  # animações contínuas das cartas (ease-out e arcos)
     ├── controller.py  # liga motor + tempo + bots + cliques (sem Pygame)
     ├── layout.py      # posições na tela
     ├── render.py      # desenho de cartas, textos e botões

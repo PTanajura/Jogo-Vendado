@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import pygame
 
-from vendado.engine import Phase, Rank
+from vendado.engine import EventType, Phase, Rank
 from vendado.ui import theme
+from vendado.ui.animations import AnimationManager, CardAnimation
 from vendado.ui.controller import HUMAN_ID, GameController
 from vendado.ui.layout import TableLayout
 from vendado.ui.messages import result_lines
@@ -34,6 +35,9 @@ class TableScene:
             difficulty=s.difficulty, auto_compact=s.auto_compact,
         )
         self.layout = TableLayout(theme.WIDTH, theme.HEIGHT, num_bots + 1, HUMAN_ID)
+        self.anims = AnimationManager()
+        self._anim_cursor = len(self.ctrl.game.events)
+        self._last_swap_rect: pygame.Rect | None = None
         self.paused = False
         self.confirm_end = False
         self.dev_reveal_all = False
@@ -92,13 +96,19 @@ class TableScene:
         if self.ctrl.phase is Phase.GAME_OVER:
             return
 
+        if self.anims.active:
+            return  # aguarda o voo curto (~0,28s) terminar antes do próximo clique
+
         hit = self._card_at(pos)
         if hit:
             self.ctrl.click_card(*hit)
+            self._spawn_animations()
         elif self.layout.draw_pile_rect().collidepoint(pos):
             self.ctrl.click_draw_pile()
+            self._spawn_animations()
         elif self.layout.discard_rect().collidepoint(pos):
             self.ctrl.click_discard_pile()
+            self._spawn_animations()
 
     def _card_at(self, pos) -> tuple[int, int] | None:
         """Descobre em qual carta (jogador, posição) o clique caiu."""
@@ -185,8 +195,72 @@ class TableScene:
         self.app.scene = MenuScene(self.app, self.num_bots, self.hand_size)
 
     def update(self, dt: float) -> None:
-        if not self.paused and not self.confirm_end:
-            self.ctrl.update(dt)
+        if self.paused or self.confirm_end:
+            return
+        if self.anims.active:
+            self.anims.update(dt)
+            return
+        self.ctrl.update(dt)
+        self._spawn_animations()
+
+    def _slot_rect(self, pid: int, slot: int) -> pygame.Rect:
+        hand_len = max(len(self.ctrl.game.players[pid].hand), slot + 1)
+        return self.layout.slot_rects(pid, hand_len)[slot].copy()
+
+    def _spawn_animations(self) -> None:
+        """Transforma eventos novos do motor em animações contínuas na mesa."""
+        g = self.ctrl.game
+        events = g.events
+        for e in events[self._anim_cursor:]:
+            d, t = e.data, e.type
+            if t is EventType.CARD_DRAWN:
+                card = g.drawn_card if d["player"] == HUMAN_ID else None
+                self.anims.add(CardAnimation(
+                    self.layout.draw_pile_rect(), self.layout.drawn_card_rect(),
+                    card=card, hide_drawn=True,
+                ))
+            elif t is EventType.HAND_SWAPPED:
+                dest = self._slot_rect(d["player"], d["slot"])
+                self._last_swap_rect = dest
+                self.anims.add(CardAnimation(
+                    self.layout.drawn_card_rect(), dest,
+                    card=None, hide_slot=(d["player"], d["slot"]),
+                ))
+            elif t is EventType.CARD_DISCARDED:
+                src = d["source"]
+                if src == "discard":
+                    start = self.layout.drawn_card_rect()
+                elif src == "swap" and self._last_swap_rect is not None:
+                    start = self._last_swap_rect
+                    self._last_swap_rect = None
+                elif src == "intercept":
+                    start = self._slot_rect(d["player"], d["slot"])
+                elif src == "steal":
+                    start = self._slot_rect(d["target"], d["slot"])
+                else:
+                    continue
+                self.anims.add(CardAnimation(
+                    start, self.layout.discard_rect(),
+                    card=d["card"], hide_discard=True,
+                ))
+            elif t is EventType.CARD_GIVEN:
+                start = self._slot_rect(d["player"], d["from_slot"])
+                end = self._slot_rect(d["target"], d["to_slot"])
+                self.anims.add(CardAnimation(
+                    start, end, card=None, hide_slot=(d["target"], d["to_slot"]),
+                ))
+            elif t is EventType.SWAP_USED:
+                a, b = tuple(d["a"]), tuple(d["b"])
+                ra, rb = self._slot_rect(*a), self._slot_rect(*b)
+                self.anims.add(CardAnimation(rb, ra, card=None, arc=-40, hide_slot=a))
+                self.anims.add(CardAnimation(ra, rb, card=None, arc=40, hide_slot=b))
+            elif t is EventType.PENALTY:
+                end = self._slot_rect(d["player"], d["slot"])
+                self.anims.add(CardAnimation(
+                    self.layout.draw_pile_rect(), end,
+                    card=None, hide_slot=(d["player"], d["slot"]),
+                ))
+        self._anim_cursor = len(events)
 
     # ======================================================================
     # Desenho
@@ -200,6 +274,7 @@ class TableScene:
         for p in self.ctrl.game.players:
             self._draw_player(screen, p)
         self._draw_drawn_card(screen)
+        self.anims.draw(screen, self.app.fonts)
         self._draw_texts(screen)
 
         blocked = self.paused or self.confirm_end
@@ -230,8 +305,11 @@ class TableScene:
         draw_text(screen, f"Monte ({len(g.draw_pile)})", f.small, theme.WHITE,
                   midbottom=(draw_rect.centerx, draw_rect.top - 4))
 
-        if g.top_card:
-            draw_card_face(screen, disc_rect, g.top_card, f)
+        shown_discard = g.top_card
+        if self.anims.hides_discard():
+            shown_discard = g.discard_pile[-2] if len(g.discard_pile) >= 2 else None
+        if shown_discard:
+            draw_card_face(screen, disc_rect, shown_discard, f)
         else:
             draw_empty_slot(screen, disc_rect)
         draw_text(screen, "Descarte", f.small, theme.WHITE,
@@ -263,9 +341,10 @@ class TableScene:
         mouse = self.app.mouse_pos() if not self.paused else (-1, -1)
         dev_reveal = self.app.settings.dev_mode and self.dev_reveal_all
 
+        hidden = self.anims.hidden_slots()
         for slot, rect in enumerate(rects):
             card = player.hand[slot]
-            if card is None:
+            if card is None or (player.id, slot) in hidden:
                 draw_empty_slot(screen, rect)
                 continue
             visible = card if dev_reveal else ctrl.visible_card(player.id, slot)
@@ -306,7 +385,7 @@ class TableScene:
 
     def _draw_drawn_card(self, screen) -> None:
         g, f = self.ctrl.game, self.app.fonts
-        if g.phase is not Phase.DECIDE or g.drawn_card is None:
+        if g.phase is not Phase.DECIDE or g.drawn_card is None or self.anims.hides_drawn():
             return
         rect = self.layout.drawn_card_rect()
         mine = self.ctrl.human_drawn_card()
