@@ -34,10 +34,12 @@ BOT_SPEED_PRESETS: dict[str, tuple[float, tuple[float, float]]] = {
 }
 BOT_THINK_SECONDS = 1.8             # padrão ("normal")
 BOT_REACTION_RANGE = (1.8, 4.2)     # padrão ("normal")
+INITIAL_PEEK_SECONDS = 1.8          # tempo curto para memorizar a carta inicial
 REVEAL_SECONDS = 2.5                # quanto tempo uma carta espiada fica visível
 FAILED_REVEAL_SECONDS = 2.5         # carta revelada num erro de interceptação/roubo
 HIGHLIGHT_SECONDS = 1.2             # destaque visual de posições que mudaram
 MESSAGE_SECONDS = 2.5
+END_BANNER_SECONDS = 2.8            # aviso grande no centro quando alguém pede o fim
 
 Position = tuple[int, int]
 
@@ -84,6 +86,9 @@ class GameController:
         self.log: deque[str] = deque(maxlen=9)            # histórico na tela
         self.message = ""                                 # aviso temporário
         self._message_until = 0.0
+        self.end_call_banner = ""                         # aviso grande de pedido de fim
+        self._end_banner_until = 0.0
+        self._start_hold_until = 0.0                      # aguarda espiada inicial virar
         self.q_selection: Position | None = None          # 1ª carta escolhida na Dama
 
         self._event_cursor = 0
@@ -101,6 +106,8 @@ class GameController:
         g = self.game
         if g.phase is Phase.INITIAL_PEEK:
             self._bots_initial_peek()
+        elif self.is_waiting_initial_flip():
+            pass  # aguarda a carta da espiada inicial virar para baixo antes de começar
         elif g.phase is Phase.REACTION:
             self._update_reaction()
         elif g.phase is not Phase.GAME_OVER:
@@ -111,6 +118,9 @@ class GameController:
     # ======================================================================
     # Consultas para a tela
     # ======================================================================
+    def is_waiting_initial_flip(self) -> bool:
+        """True enquanto a carta da espiada inicial ainda está visível."""
+        return self.time < self._start_hold_until
     @property
     def phase(self) -> Phase:
         return self.game.phase
@@ -164,6 +174,8 @@ class GameController:
                 return "Clique em 1 carta sua para espiar (memorize!)"
             return "Aguardando os outros jogadores..."
         if g.phase is Phase.DRAW:
+            if self.is_waiting_initial_flip():
+                return "Memorize sua carta..."
             return "Sua vez: clique no monte para comprar" if self.human_turn \
                 else f"Vez de {current}"
         if g.phase is Phase.DECIDE:
@@ -200,7 +212,10 @@ class GameController:
         try:
             if g.phase is Phase.INITIAL_PEEK and pid == HUMAN_ID:
                 card = g.initial_peek(HUMAN_ID, slot)
-                self._reveal(pid, slot, card, REVEAL_SECONDS + 1)
+                self._reveal(pid, slot, card, INITIAL_PEEK_SECONDS)
+                self._start_hold_until = self.time + INITIAL_PEEK_SECONDS
+            elif self.is_waiting_initial_flip():
+                return
             elif g.phase is Phase.DECIDE and self.human_turn and pid == HUMAN_ID:
                 g.swap_with_hand(HUMAN_ID, slot)
             elif g.phase is Phase.REACTION:
@@ -220,6 +235,8 @@ class GameController:
             self.show_message(str(err))
 
     def click_draw_pile(self) -> None:
+        if self.is_waiting_initial_flip():
+            return
         if self.game.phase is Phase.DRAW and self.human_turn:
             self._safe(lambda: self.game.draw(HUMAN_ID))
 
@@ -295,6 +312,8 @@ class GameController:
         self.error_highlights = {k: v for k, v in self.error_highlights.items() if v > self.time}
         if self.message and self.time > self._message_until:
             self.message = ""
+        if self.end_call_banner and self.time > self._end_banner_until:
+            self.end_call_banner = ""
 
     def _process_events(self) -> None:
         """Lê os eventos novos visíveis ao humano: histórico + efeitos visuais."""
@@ -349,6 +368,9 @@ class GameController:
                 self._shift_visuals(d["player"], d["from_slot"], -1)
                 self._shift_visuals(d["target"], d["to_slot"], +1)
             self.highlights[(d["target"], d["to_slot"])] = until
+        elif t is EventType.END_CALLED:
+            self.end_call_banner = f"{self.names[d['player']].upper()} PEDIU O FIM!"
+            self._end_banner_until = self.time + END_BANNER_SECONDS
 
     # ---------------------------------------------------------------- bots
     def _bots_initial_peek(self) -> None:

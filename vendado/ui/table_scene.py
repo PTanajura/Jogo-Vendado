@@ -155,9 +155,11 @@ class TableScene:
         elif button_id == "new_game":
             # Nova partida com a regra de continuidade e o próximo jogador começando.
             n = self.num_bots + 1
+            next_first = (self.first_player + 1) % n
+            self.app.next_first_player = (next_first + 1) % n
             self.app.scene = TableScene(self.app, self.num_bots, self.hand_size,
                                         previous_result=self.ctrl.game.result,
-                                        first_player=(self.first_player + 1) % n)
+                                        first_player=next_first)
         else:
             self.ctrl.press_button(button_id)
 
@@ -207,6 +209,8 @@ class TableScene:
 
         if self.app.settings.dev_mode:
             self._draw_dev_overlay(screen, mouse)
+        if self.ctrl.end_call_banner and self.ctrl.phase is not Phase.GAME_OVER:
+            self._draw_end_banner(screen)
         if self.ctrl.phase is Phase.GAME_OVER:
             self._draw_result(screen)
         if self.confirm_end:
@@ -233,7 +237,7 @@ class TableScene:
                   midbottom=(disc_rect.centerx, disc_rect.top - 4))
 
         # Destaca o que é clicável na sua vez.
-        if g.phase is Phase.DRAW and self.ctrl.human_turn:
+        if g.phase is Phase.DRAW and self.ctrl.human_turn and not self.ctrl.is_waiting_initial_flip():
             draw_outline(screen, draw_rect, theme.GOLD)
         if g.phase is Phase.DECIDE and self.ctrl.human_turn:
             draw_outline(screen, disc_rect, theme.GOLD)
@@ -354,6 +358,20 @@ class TableScene:
         for i, line in enumerate(ctrl.log):
             draw_text(screen, line, f.small, theme.WHITE,
                       topleft=(panel.x + 10, panel.y + 56 + i * 20))
+
+    def _draw_end_banner(self, screen) -> None:
+        """Aviso grande no centro da tela quando alguém pede o fim."""
+        f = self.app.fonts
+        box = pygame.Rect(0, 0, 540, 115)
+        box.center = (theme.WIDTH // 2, theme.HEIGHT // 2 - 20)
+        surf = pygame.Surface(box.size, pygame.SRCALPHA)
+        surf.fill((*theme.PANEL, 240))
+        screen.blit(surf, box)
+        pygame.draw.rect(screen, theme.RED, box, 4, border_radius=12)
+        draw_text(screen, self.ctrl.end_call_banner, f.big, theme.GOLD,
+                  midtop=(box.centerx, box.y + 18))
+        draw_text(screen, "Último turno dos demais jogadores!", f.bold, theme.WHITE,
+                  midtop=(box.centerx, box.y + 66))
 
     def _draw_result(self, screen) -> None:
         f, result = self.app.fonts, self.ctrl.game.result

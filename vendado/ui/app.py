@@ -35,6 +35,7 @@ class App:
         self.clock = pygame.time.Clock()
         self.fonts = Fonts()
         self.running = True
+        self.next_first_player = 0     # alterna quem inicia cada partida
 
         from vendado.ui.menu_scene import MenuScene
         self.scene = MenuScene(self)   # cena atual (menu ou mesa)
