@@ -47,13 +47,33 @@ def test_espiada_inicial_segura_inicio_ate_virar_para_baixo():
     c.click_card(HUMAN_ID, 0)
     assert c.visible_card(HUMAN_ID, 0) is not None
     assert c.is_waiting_initial_flip() is True
-    # Enquanto a carta está visível, o bot 1 ainda não comprou.
+    # Enquanto a carta está visível, os bots ainda não espiaram nem compraram.
     run(c, INITIAL_PEEK_SECONDS - 0.3)
-    assert c.phase is Phase.DRAW and c.game.drawn_card is None
-    # Depois que vira para baixo, o jogo começa normalmente.
+    assert c.phase is Phase.INITIAL_PEEK and c.game.drawn_card is None
+    # Depois que vira para baixo, os bots espiam e o jogo começa.
     run(c, 0.5)
     assert c.is_waiting_initial_flip() is False
     assert c.visible_card(HUMAN_ID, 0) is None
+    assert c.phase is Phase.DRAW
+
+
+def test_continuidade_bot_perdedor_espia_depois_do_usuario_pelo_mesmo_tempo():
+    from vendado.engine.scoring import MatchResult
+    prev = MatchResult(winner_ids=(0,), loser_ids=(1,), scores={0: 2, 1: 20}, reason="end_call")
+    c = GameController(num_bots=1, seed=5, previous_result=prev)
+    c.update(DT)
+    c.click_card(HUMAN_ID, 0)
+    # Durante a espiada do usuário, a carta do perdedor ainda não aparece.
+    run(c, INITIAL_PEEK_SECONDS - 0.3)
+    assert c.visible_card(1, 0) is None
+    # Quando a do usuário vira para baixo, o bot perdedor espia pelo mesmo tempo.
+    run(c, 0.5)
+    loser_slot = c.game.initial_peeks[1]
+    assert c.visible_card(1, loser_slot) is not None
+    assert c.is_waiting_initial_flip() is True
+    run(c, INITIAL_PEEK_SECONDS + 0.1)
+    assert c.visible_card(1, loser_slot) is None
+    assert c.is_waiting_initial_flip() is False
 
 
 def test_aviso_grande_quando_alguem_pede_o_fim(ctrl):
