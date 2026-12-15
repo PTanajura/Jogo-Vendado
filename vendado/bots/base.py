@@ -24,14 +24,38 @@ AbilityChoice = tuple
 
 
 class Bot(ABC):
-    def __init__(self, player_id: int, rng: random.Random | None = None) -> None:
+    def __init__(
+        self,
+        player_id: int,
+        rng: random.Random | None = None,
+        memory: BotMemory | None = None,
+    ) -> None:
         self.id = player_id
         self.rng = rng or random.Random()
-        self.memory = BotMemory(player_id)
+        self.memory = memory or BotMemory(player_id, rng=self.rng)
 
     def observe(self, game: Game) -> None:
         """Atualiza a memória com os eventos novos. Chamar antes de decidir."""
         self.memory.observe(game)
+
+    # ---------------------------------------------------- utilitários comuns
+    def _opponents(self, game: Game):
+        return [p for p in game.players if p.id != self.id and not p.is_out]
+
+    def _opp_known(self, game: Game):
+        return [
+            (p.id, s, c)
+            for p in self._opponents(game)
+            for s, c in self.memory.known_of(game, p.id).items()
+        ]
+
+    def _opp_unknown(self, game: Game) -> list[Position]:
+        return [
+            (p.id, s)
+            for p in self._opponents(game)
+            for s in p.filled_slots
+            if s not in self.memory.known_of(game, p.id)
+        ]
 
     @abstractmethod
     def choose_initial_peek(self, game: Game) -> int:
