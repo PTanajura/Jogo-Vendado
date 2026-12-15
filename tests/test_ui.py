@@ -68,7 +68,8 @@ def test_menu_e_mesa_desenham_sem_erro(app):
         scene.update(1 / 30)
         scene.draw(app.screen)
     scene.ctrl.click_card(0, 0)
-    scene.update(1 / 30)
+    for _ in range(60):                            # ~2s: espera espiada inicial virar
+        scene.update(1 / 30)
     scene.draw(app.screen)
     assert scene.ctrl.phase is not Phase.INITIAL_PEEK
 

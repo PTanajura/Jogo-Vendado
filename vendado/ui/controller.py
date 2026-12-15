@@ -172,10 +172,11 @@ class GameController:
         if g.phase is Phase.INITIAL_PEEK:
             if HUMAN_ID not in g.initial_peeks:
                 return "Clique em 1 carta sua para espiar (memorize!)"
-            return "Aguardando os outros jogadores..."
+            return "Memorize sua carta..."
         if g.phase is Phase.DRAW:
             if self.is_waiting_initial_flip():
-                return "Memorize sua carta..."
+                has_continuity = any(pid != HUMAN_ID for pid, _ in self.reveals)
+                return "Continuidade: memorize a carta do perdedor!" if has_continuity else "Memorize sua carta..."
             return "Sua vez: clique no monte para comprar" if self.human_turn \
                 else f"Vez de {current}"
         if g.phase is Phase.DECIDE:
@@ -349,7 +350,9 @@ class GameController:
             self.error_highlights[(d["target"], d["slot"])] = self.time + FAILED_REVEAL_SECONDS
             self.show_message(f"{self.names[d['player']]} errou o roubo!")
         elif t is EventType.CONTINUITY_PEEK:
-            self._reveal(d["owner"], d["slot"], d["card"], REVEAL_SECONDS + 1)
+            # Perdedor espia após a carta do usuário virar, pelo mesmo tempo.
+            self._reveal(d["owner"], d["slot"], d["card"], INITIAL_PEEK_SECONDS)
+            self._start_hold_until = max(self._start_hold_until, self.time + INITIAL_PEEK_SECONDS)
         elif t is EventType.CARD_DISCARDED:
             if d.get("compact", True):
                 if d["source"] == "intercept":
@@ -374,6 +377,9 @@ class GameController:
 
     # ---------------------------------------------------------------- bots
     def _bots_initial_peek(self) -> None:
+        # Os bots (inclusive o perdedor) aguardam o usuário espiar e a carta virar para baixo.
+        if HUMAN_ID not in self.game.initial_peeks or self.is_waiting_initial_flip():
+            return
         for pid, bot in self.bots.items():
             if pid not in self.game.initial_peeks and self.game.phase is Phase.INITIAL_PEEK:
                 bot.observe(self.game)
